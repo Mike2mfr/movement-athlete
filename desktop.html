@@ -4188,6 +4188,14 @@ function dailyItems(dk){
   { const bwE = S.metrics.entries.filter(x => x.k === 'bw').sort((a, b) => (b.t || 0) - (a.t || 0))[0], kg = bwE ? +bwE.v : 90, g = Math.round(kg * 1.6 / 5) * 5;
     it.push(['protein', 'Any time', 'Protein ≈ ' + g + ' g today', 'About 1.6 g per kg of bodyweight (' + kg + ' kg), spread over 3–4 meals of 30–40 g. Above that, gains mostly level off; up to 2.2 g/kg is fine.', 0]); }
   it.push(['sleep', 'Before bed', 'Lights out for 8–9 h of sleep', 'Sleep is when the strength and skill work turns into progress. Same bedtime every night, dark and cool room, screens off 30 min before.', 0]);
+  // Homework: optional, low-fatigue extras (added after every older item so saved ticks stay in place)
+  if (dk !== 'D7') it.push(['gtg', 'Homework · through the day', 'Grease the groove: 3–4 × 1–2 min', 'Half effort, never to fatigue. Chest-to-wall one-arm shifts 2 × 10s/side (or 2–3 kick-ups on solid ground) + 5 seated pike compression lift-offs. Skip it in deload weeks. Not for one-arm pull-ups: your elbows have enough.', 120]);
+  if (['D1', 'D4', 'D5', 'D6'].includes(dk)) it.push(['watch', 'Homework · before skill work', 'Watch an expert, 2–3 min', 'The same 2–3 clips of an expert doing ' + ({ D1: 'a one-arm handstand', D4: 'your floreios and kip-up', D5: 'the flare', D6: 'the B-twist and macaco' })[dk] + ': slow motion, from the side, a few times. Watching a skilled model helps you learn the pattern; it pairs with your nightly imagery.', 180]);
+  if (['D1', 'D3', 'D5', 'D6'].includes(dk)) it.push(['nap', 'Homework · afternoon', 'Short nap, 20–30 min', 'A few hours after a skill-heavy session, when you can. Sleep helps lock in newly practised movements. A small bonus, not a must.', 1500]);
+  it.push(['tvstretch', 'Homework · evening', 'Easy stretching while watching TV, 10–15 min', 'Comfortable pike, pancake or frog at only 3–4/10. Long, easy time in a position adds range without soreness. Skip any area you stretched hard in the last 48 h.', 600]);
+  if (['D2', 'D4', 'D7'].includes(dk)) it.push(['slider', 'Homework · any time', 'Flare drills on sliders, 5 min', 'Plank with your feet on a towel on a smooth floor: trace slow circles around your hands, 3/direction · straddle lifts sitting on the floor, 2 × 8. Hip rotation and compression for the flare, no impact.', 300]);
+  if (['D1', 'D3'].includes(dk)) it.push(['btshadow', 'Homework · any time', 'B-twist shadow footwork, 5 min', 'The 3-step entry, arm swing and lean-back, slowly and without leaving the ground ×10. Then a few small butterfly-kick hops on grass if your calf is fine. It grooves the takeoff, where B-twists usually fail.', 300]);
+  if (['D2', 'D4', 'D7'].includes(dk)) it.push(['hsbreath', 'Homework · any time', 'Calm breathing in the handstand', '2 × 30–45s chest-to-wall, slow nasal breathing only, face and neck relaxed. Holding your breath makes the balance stiff and jerky.', 45]);
   return it;
 }
 function dailyCard(w, dk){
