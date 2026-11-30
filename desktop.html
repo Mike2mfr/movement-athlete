@@ -1611,7 +1611,7 @@ function renderToday(){
   h += '<div class="days" role="tablist">' + DAYKEYS.map((k,i) => {
     const lg = getLog(w, k), sess = sessionOf(w, k);
     let dot = '';
-    if (lg && sess) { const sp = shortPlan(w, k, lg), tot = sess.rows.filter(r => r[2].some(Boolean) && r[0] !== 'R' && !sp.skip.has(r[0])).length, n = Object.keys(lg.entries).filter(k => k !== 'EVE' && k !== 'DAY' && k !== 'XTR' && k !== 'FLX' && k !== 'PHB' && k !== 'TND' && !/^RB-/.test(k) && !(lg.entries[k].ez && !lg.entries[k].r && !lg.entries[k].res && !(lg.entries[k].dr || []).length)).length; if (n) dot = `<em class="dot ${n >= tot ? '' : 'part'}"></em>`; }
+    if (lg && sess) { const sp = shortPlan(w, k, lg), tot = sess.rows.filter(r => r[2].some(Boolean) && r[0] !== 'R' && !sp.skip.has(r[0])).length, n = Object.keys(lg.entries).filter(k => k !== 'EVE' && k !== 'DAY' && k !== 'XTR' && k !== 'FLX' && k !== 'PHB' && k !== 'TND' && k !== 'WBK' && !/^RB-/.test(k) && !(lg.entries[k].ez && !lg.entries[k].r && !lg.entries[k].res && !(lg.entries[k].dr || []).length)).length; if (n) dot = `<em class="dot ${n >= tot ? '' : 'part'}"></em>`; }
     const d = dateOf(w, i);
     return `<button class="day ${i===di?'sel':''} ${w===pos.week&&i===pos.dayIdx&&!pos.before?'today':''}" data-act="day" data-i="${i}" role="tab" aria-selected="${i===di}">${dot}<b>${DAYSHORT[i]}</b><span>${d.getDate()}/${d.getMonth()+1}</span></button>`;
   }).join('') + '</div>';
@@ -1756,7 +1756,7 @@ function renderToday(){
     const od = spSkip.filter(r => { const e = lg?.entries?.[r[0]]; return e && (e.r || e.res || (e.dr || []).length); }).length;
     h += fold('short-skip', SP.pain ? 'Skipped today' : SP.fit ? 'Optional if you have time' : 'Skipped today', `<p class="mut" style="margin:0 0 8px;font-size:13px">Do any of these now or later in the day. Open one and log it here: it stays in this list and still counts towards your progress.</p><div class="list">${body}</div>`, od ? od + '/' + spSkip.length + ' done' : String(spSkip.length), false);
   }
-  const tot = sess.rows.filter(r => r[2].some(Boolean) && r[0] !== 'R' && (!SP.skip.has(r[0]) || (lg && lg.entries[r[0]] && !(lg.entries[r[0]].ez && !lg.entries[r[0]].r && !lg.entries[r[0]].res && !(lg.entries[r[0]].dr || []).length)))).length, n = lg ? Object.keys(lg.entries).filter(k => k !== 'EVE' && k !== 'DAY' && k !== 'XTR' && k !== 'FLX' && k !== 'PHB' && k !== 'TND' && !/^RB-/.test(k) && !(lg.entries[k].ez && !lg.entries[k].r && !lg.entries[k].res && !(lg.entries[k].dr || []).length)).length : 0;
+  const tot = sess.rows.filter(r => r[2].some(Boolean) && r[0] !== 'R' && (!SP.skip.has(r[0]) || (lg && lg.entries[r[0]] && !(lg.entries[r[0]].ez && !lg.entries[r[0]].r && !lg.entries[r[0]].res && !(lg.entries[r[0]].dr || []).length)))).length, n = lg ? Object.keys(lg.entries).filter(k => k !== 'EVE' && k !== 'DAY' && k !== 'XTR' && k !== 'FLX' && k !== 'PHB' && k !== 'TND' && k !== 'WBK' && !/^RB-/.test(k) && !(lg.entries[k].ez && !lg.entries[k].r && !lg.entries[k].res && !(lg.entries[k].dr || []).length)).length : 0;
   h += `<div class="complete"><span><b class="num">${n}/${tot}</b> logged</span><span class="mut">Easy twice in a row steps it up · Hard twice or missed steps it down</span></div>`;
   h += ((dk === 'D4' || dk === 'D6') ? comboCard() : '') + questCard(w);
   h += (hidden('supps') ? '' : fastBanner(iso(dateOf(w, di)))) + foldCard('daily', dailyCard(w, dk)) + (hidden('breath') ? '' : foldCard('breath', breathCard(iso(dateOf(w, di))))) + (hidden('mind') ? '' : foldCard('mind', mindCard(iso(dateOf(w, di))))) + practiceCard(w, dk);
@@ -1823,7 +1823,7 @@ function renderProgress(){
   // adherence
   let logged = 0, planned = 0;
   const pos = todayPos();
-  for (let w = 1; w <= Math.min(12, pos.week); w++) for (let di = 0; di < 6; di++) { if (w === pos.week && di > pos.dayIdx) break; planned++; if (getLog(w, DAYKEYS[di]) && Object.keys(getLog(w, DAYKEYS[di]).entries).filter(k => k !== 'EVE' && k !== 'DAY' && k !== 'XTR' && k !== 'FLX' && k !== 'PHB' && k !== 'TND' && !/^RB-/.test(k)).length) logged++; }
+  for (let w = 1; w <= Math.min(12, pos.week); w++) for (let di = 0; di < 6; di++) { if (w === pos.week && di > pos.dayIdx) break; planned++; if (getLog(w, DAYKEYS[di]) && Object.keys(getLog(w, DAYKEYS[di]).entries).filter(k => k !== 'EVE' && k !== 'DAY' && k !== 'XTR' && k !== 'FLX' && k !== 'PHB' && k !== 'TND' && k !== 'WBK' && !/^RB-/.test(k)).length) logged++; }
   if (!pos.before) h += fold('pg-adh', 'Sessions logged', `<div><div class="num" style="font-size:22px;font-weight:700">${logged} / ${planned}</div><div class="mut" style="font-size:12.5px">Counted up to today</div></div>`, `${logged}/${planned}`, false);
   const XS = xtrStats();
   if (!pos.before) h += fold('pg-xtr', 'Extra practice', `<div style="display:flex;gap:18px;flex-wrap:wrap"><div><div class="num" style="font-size:22px;font-weight:700">${XS.days} / ${XS.sofar}</div><div class="mut" style="font-size:12.5px">days with extra practice</div></div><div><div class="num" style="font-size:22px;font-weight:700">${XS.streak}</div><div class="mut" style="font-size:12.5px">day streak</div></div><div><div class="num" style="font-size:22px;font-weight:700">${XS.items}</div><div class="mut" style="font-size:12.5px">exercises done</div></div></div><ul class="mut" style="font-size:13px;margin:10px 0 0;padding-left:18px"><li>Splits, pancake + hamstrings: ${XS.split} day${XS.split === 1 ? '' : 's'}</li><li>Bridge + shoulder opening: ${XS.bridge} day${XS.bridge === 1 ? '' : 's'}</li><li>Handstand practice: ${XS.hs} day${XS.hs === 1 ? '' : 's'}</li><li>Wrist and shoulder prehab: ${XS.wrist} day${XS.wrist === 1 ? '' : 's'}</li><li>Easy aerobic: about ${XS.cardio} min</li></ul>`, XS.days + ' days', false);
@@ -3752,6 +3752,25 @@ setInterval(() => {
   const m = document.getElementById('fast-mini'); if (m) m.textContent = fmtHM(ms) + ' / ' + goal + 'h';
 }, 30000);
 
+
+/* ---------- wobble blocks (home practice) ---------- */
+const WB_DAYS = ['D2', 'D4', 'D7'];
+const WB = [
+  ['Get used to the blocks', [['Crow or frog stand on the blocks', '3 × 15–20s', ''], ['Wrist rocks and finger pulses in a plank on the blocks', '2 × 10', ''], ['Tuck lean: shoulders forward until the feet get light', '3 × 10s', '']], 'Move on when the crow is steady for 20 s, 2 sessions in a row.'],
+  ['Chest to the wall, hands on the blocks', [['Chest-to-wall handstand on the blocks', '3 × 30s', 'Correct only with the fingers and the heels of the hands.'], ['Lift one foot off the wall', '3 × 5–10s/side', ''], ['Finger pulses in the handstand', '2 × 10', '']], 'Move on when 30 s is calm and you can lift each foot for 10 s.'],
+  ['Freestanding on the blocks', [['Kick-ups to a freestanding hold', '6–10 tries', 'Hold each as long as it stays clean. Target 10 s, then 20 s.'], ['Shapes on the blocks: straddle · tuck · straight', '1 round', ''], ['Finger-pressure saves: lean slightly toward the fingers and save it', '3 tries', '']], 'Move on when you hold 20 s on the blocks twice in a session.'],
+  ['One-arm prep on the blocks', [['Weight shift over one block until the other hand is light', '3 × 10s/side', ''], ['Lift the fingertips of the light hand', '3 × 5–10s/side', ''], ['Straddle one-arm shift, then back to two hands', '3/side', '']], 'This feeds straight into Monday\'s one-arm work.']
+];
+const wbsCur = () => S.profile.wbs || 0;
+function wbClean(stage){ return Object.values(S.logs || {}).filter(lg => { const e = lg.entries && lg.entries.WBK; return e && e.st === stage && (e.dr || []).length >= WB[stage][1].length; }).length; }
+function wbPart(w, dk, lg, part){
+  if (!WB_DAYS.includes(dk)) return '';
+  if (painOn().includes('wrist')) return part('wb', 'Wobble blocks (home)', 'Skipped today: wrist pain is ticked.', []) || `<div class="mut" style="font-size:12.5px;margin:8px 0">Wobble blocks: skipped today, wrist pain is ticked.</div>`;
+  const st = wbsCur(), L = WB[st][1].map((d, i) => ({ c: 'WBK', i, n: d[0], d: d[1], note: d[2] })), cl = wbClean(st);
+  const chips = `<div class="tm-row" role="group" aria-label="Wobble block stage" style="flex-wrap:wrap"><span class="mut" style="font-size:12.5px;align-self:center">Stage:</span>${WB.map((x, i) => `<button class="chip ${st === i ? 'on' : ''}" data-act="wbs" data-v="${i}" aria-pressed="${st === i}">${i + 1}</button>`).join('')}</div>`;
+  const up = cl >= 2 && st < 3 ? `<div class="tm-row"><span class="mut" style="font-size:12.5px;align-self:center">2 clean sessions at this stage.</span><button class="chip on" data-act="wbs" data-v="${st + 1}">Move up to stage ${st + 2}</button></div>` : '';
+  return part('wb', 'Wobble blocks (home) · 10–12 min' + (dk === 'D7' ? ' · optional' : ''), `${chips}<div style="margin:4px 0 2px"><b>Stage ${st + 1}: ${esc(WB[st][0])}</b></div>${esc(WB[st][2])} Unstable blocks train balance, not strength: keep max holds and presses on solid ground. Next to a wall, soft floor around you, pick your bail direction before every try.${up}`, L);
+}
 /* ---------- reactive mini-deload + shuffled drill order ---------- */
 function miniDeload(w, di){
   if (isDeload(w) || w === 12 || typeof posOfDate !== 'function') return false;
@@ -3867,7 +3886,7 @@ function milesCard(){
 
 /* ================= fun & interactive ================= */
 let WMQ = [];
-const RECAP_SKIP = /^(EVE|DAY|XTR|FLX|PHB|HST|TND|RB-.*)$/;
+const RECAP_SKIP = /^(EVE|DAY|XTR|FLX|PHB|HST|TND|WBK|RB-.*)$/;
 /* ---------- personal records ---------- */
 function mBest(k, before){ const m = METRICS.find(x => x.k === k); if (!m) return null; const e = S.metrics.entries.filter(x => x.k === k && (!before || x.t < before)).map(x => +x.v); return e.length ? (m.lower ? Math.min(...e) : Math.max(...e)) : null; }
 function prCheck(k, v){
@@ -3893,7 +3912,7 @@ function recordsWall(){
   return `<div class="rw-grid">${rows.slice(0, more ? 6 : rows.length).map(r => `<div class="rw ${r.fresh ? 'new' : ''}"><span class="mut" style="font-size:12px;line-height:1.3">${esc(r.m.n)}</span><span class="num" style="font-size:20px;font-weight:700">${esc(String(r.best.v))}${r.m.u === 's' ? 's' : ' ' + esc(r.m.u)}</span><span class="mut" style="font-size:11.5px">${parseISO(r.best.d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}${r.fresh ? ' · new' : ''}</span></div>`).join('')}</div>${rows.length > 6 ? `<button class="chip" data-act="rw-all" style="margin-top:10px">${more ? 'Show all ' + rows.length : 'Show fewer'}</button>` : ''}`;
 }
 /* ---------- hold timer ---------- */
-const HOLDK = [['hs', 'Freestanding'], ['oawall', 'One-arm wall'], ['oaL', 'One-arm, left'], ['oaR', 'One-arm, right']];
+const HOLDK = [['hs', 'Freestanding'], ['blk', 'On blocks'], ['oawall', 'One-arm wall'], ['oaL', 'One-arm, left'], ['oaR', 'One-arm, right']];
 let SW = { k: 'hs', run: false, t0: 0, last: 0, spoke: 0 };
 function swBest(k, day){ const H = (S.profile.holds || []).filter(x => x.k === k && (!day || x.d === day)); return H.length ? Math.max(...H.map(x => x.v)) : null; }
 function swCard(w, dk){
@@ -4068,6 +4087,7 @@ document.addEventListener('click', ev => {
   if (a === 'quest') { const Q = S.profile.quests = S.profile.quests || {}, key = 'c' + cycN() + 'w' + V.week; if (b.dataset.v) Q[key] = b.dataset.v; else delete Q[key]; persist('profile'); const y = window.scrollY; render(); window.scrollTo(0, y); if (b.dataset.v === 'done') prShow('Side quest', questOf(V.week)[0], 'Badge earned. See them all in Progress.'); return; }
   if (a === 'cb-n') { CB.n = +b.dataset.v; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
   if (a === 'cb-roll') { CB.seed = Math.floor(Math.random() * 100000); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
+  if (a === 'wbs') { S.profile.wbs = Math.max(0, Math.min(3, +b.dataset.v)); persist('profile'); const y = window.scrollY; render(); window.scrollTo(0, y); toast('Wobble blocks: stage ' + (S.profile.wbs + 1)); return; }
   if (a === 'sh-roll') { V.shSeed = (V.shSeed || 0) + 1; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
   if (a === 'dl-roll') { V.dlSeed = (V.dlSeed || 0) + 1; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
   if (a === 'cue-edit') { V.cueEdit = b.dataset.k || null; const y = window.scrollY; render(); window.scrollTo(0, y); if (V.cueEdit) { const i = document.querySelector(`[data-cue="${V.cueEdit}"]`); if (i) i.focus(); } return; }
@@ -4447,7 +4467,7 @@ function practiceCard(w, dk){
   const X = XTR[dk], F = FLX[dk], R = P.routines && P.routines.evening;
   if (!X && !F && !R) return '';
   const lg = getLog(w, dk), E = lg && lg.entries || {}, short = !!(lg && lg.xshort);
-  const drOf = c => (E[c] && E[c].dr) || [];
+  const drOf = c => (c === 'WBK' && E[c] && E[c].st !== wbsCur()) ? [] : (E[c] && E[c].dr) || [];
   const seen = new Set();
   // 1) handstand + mobility extra
   let xr = X ? X.rows.map((r, i) => ({ c: 'XTR', i, n: r.n, d: r.d[col], note: r.note, cat: r.c })).filter(o => o.d && o.d !== '—') : [];
@@ -4461,14 +4481,15 @@ function practiceCard(w, dk){
   fr.forEach(o => pkKeys(o.n).forEach(k => seen.add(k)));
   // 3) evening wind-down: drop anything already covered
   let er = R ? R[2].map((d, i) => ({ c: 'EVE', i, n: d[0], d: d[1], note: d[2] || '' })).filter(o => !pkKeys(o.n).some(k => seen.has(k))) : [];
-  const fullN = xr.length + fr.length + er.length + (TENDON_DAYS.includes(dk) ? TENDON.length : 0);
+  const fullN = xr.length + fr.length + er.length + (TENDON_DAYS.includes(dk) ? TENDON.length : 0) + (WB_DAYS.includes(dk) ? 3 : 0);
   if (short) {
     const hs = xr.filter(o => o.cat === 'HS').slice(0, 2), pre = hs.length ? xr.filter(o => o.cat === 'PRE').slice(0, 1) : [], br = xr.filter(o => o.cat === 'BR').slice(0, 1), mob = xr.filter(o => o.cat === 'MOB').slice(0, hs.length ? 0 : 2);
     const keep = new Set([...pre, ...hs, ...br, ...mob, ...(cm ? xr.filter(o => o.cat === 'CON') : [])]); xr = xr.filter(o => keep.has(o));
     fr = fr.slice(0, 3); er = er.slice(0, 2);
   }
   const tr = TENDON_DAYS.includes(dk) ? TENDON.map((t, i) => ({ c: 'TND', i, n: t[0], d: t[1][col], note: t[2] })) : [];
-  const all = tr.concat(xr, fr, er), done = all.filter(o => drOf(o.c).includes(o.i)).length;
+  const wbl = WB_DAYS.includes(dk) && !painOn().includes('wrist') ? WB[wbsCur()][1].map((d, i) => ({ c: 'WBK', i })) : [];
+  const all = tr.concat(xr, fr, er, wbl), done = all.filter(o => drOf(o.c).includes(o.i)).length;
   const item = o => { const on = drOf(o.c).includes(o.i), sec = drillSecs(o.d), cat = o.c === 'XTR' ? (XTR_CAT[o.cat] || ['', '']) : null;
     if (o.off) return `<li><div class="rt-item xoff" aria-disabled="true"><span class="check" aria-hidden="true" style="opacity:.35"></span><span class="rt-txt"><b>${esc(o.n)} <span class="offtag">Rest this deload week</span></b><span class="rt-dose" style="text-decoration:line-through;opacity:.6">${esc(o.d)}</span></span></div></li>`;
     return `<li><button class="rt-item ${on ? 'on' : ''}" data-act="rt" data-c="${o.c}" data-i="${o.i}" aria-pressed="${on}"><span class="check ${on ? 'on' : ''}" aria-hidden="true">${on ? '✓' : ''}</span><span class="rt-txt"><b>${esc(o.n)}${cat && cat[0] ? ` <span class="src ${cat[1]}">${cat[0]}</span>` : ''}</b><span class="rt-dose">${esc(o.d)}</span>${o.note ? `<span class="mut">${esc(o.note)}</span>` : ''}</span></button>${sec ? `<button class="chip tm" data-act="timer" data-s="${sec}" data-l="${esc(o.n)}" data-k="work" style="margin:4px 0 0 34px">⏱ ${fmtT(sec)}</button>` : ''}</li>`; };
@@ -4480,6 +4501,7 @@ function practiceCard(w, dk){
   if (done) { const xe = (lg && lg.xeff) || 'easy'; h += `<div class="ready" style="margin:8px 0 2px"><span class="lbl">How hard was it?</span>${[['easy','Easy'],['mod','Moderate'],['hard','Hard']].map(([k, l]) => `<button class="chip ${xe === k ? 'on' : ''}" data-act="xeff" data-v="${k}">${l}</button>`).join('')}</div><div class="mut" style="font-size:12px;margin:0 0 4px">Counts towards your progress. Hard handstand, wrist, bridge or cardio work gives the same areas half the sets in the next session; easy or moderate work adds to the load from other training.</div>`; }
   if (X && X.rows.some(r => r.c === 'CON') && dl) h += `<div class="mut" style="font-size:12.5px;margin:8px 0 4px"><b>Deload week:</b> easy aerobic only. The EMOM and AMRAP come back next week.</div>`;
   else if (X && X.rows.some(r => r.c === 'CON')) h += `<div class="ready" style="margin:8px 0 2px"><span class="lbl">Cardio</span>${[['', 'Easy aerobic'], ['emom', 'EMOM 20 min'], ['amrap', 'AMRAP 15 min']].map(([k, l]) => `<button class="chip ${cm === k ? 'on' : ''}" data-act="cardio" data-v="${k}">${l}</button>`).join('')}</div>${cm ? `<div class="mut" style="font-size:12px;margin:0 0 4px">${w % 4 === 0 ? 'Deload week: easy aerobic is the better choice this week. ' : ''}Hard conditioning counts as hard work for the legs and cardio: the next sessions trim those areas if needed. Not the day before a heavy handstand or press day. Stations rotate each week; tap Swap to change one.</div>${condStations(w, lg, cm)}` : ''}`;
+  h += wbPart(w, dk, lg, part);
   if (tr.length) h += part('t', dk === 'D7' ? 'Tendon block · optional today' : 'Tendon block · 6–10 min', 'Isometric holds that build tendon strength in the wrists and elbows. Best 6+ h away from the main session (e.g. morning if you train in the evening). Optional: 15 g gelatin or collagen with vitamin C (an orange) 30–60 min before.', tr);
   if (X) h += part('x', '1 · ' + esc(X.t), esc(X.s.replace(/ · \d+ min/, '')) + ' · bodyweight only, easy effort' + (dl ? ' · deload: lighter doses' : ''), xr, xoff);
   if (F) h += part('f', '2 · Flexibility: ' + esc(F.t), 'Mild tension only (4–6/10), long exhales of 4–6s at end range, never hold your breath, never bounce. Hard end-range work for the same area needs about 48 h before the next hard session.', fr);
@@ -4807,7 +4829,7 @@ document.addEventListener('click', ev => {
   else if (a === 'reset-no') { V.confirmReset = false; render(); }
   else if (a === 'reset-yes') { const keys = Object.keys(S.logs), months = Object.keys(S.supplog); S.logs = {}; S.metrics = { entries: [] }; S.supplog = {}; if (S.breath) { S.breath.done = {}; S.breath.bolt = []; S.breath.holds = []; persist('breath'); } if (S.mind) { S.mind.done = {}; S.mind.journal = []; persist('mind'); } if (S.fast) { S.fast.log = []; S.fast.cur = null; persist('fast'); } keys.forEach(k => persist('log-' + k)); months.forEach(m => persist('supplog-' + m)); persist('metrics'); V.confirmReset = false; render(); toast('Logs erased'); }
   else if (a === 'backup') { doBackup(); }
-  else if (a === 'rt') { const en = entry(b.dataset.c); const i = +b.dataset.i; en.dr = en.dr || []; const k = en.dr.indexOf(i); if (k >= 0) en.dr.splice(k, 1); else en.dr.push(i); en.t = Date.now(); pruneEntry(b.dataset.c); saveSession(); render(); }
+  else if (a === 'rt') { const en = entry(b.dataset.c); const i = +b.dataset.i; en.dr = en.dr || []; if (b.dataset.c === 'WBK') { if (en.st !== wbsCur()) en.dr = []; en.st = wbsCur(); } const k = en.dr.indexOf(i); if (k >= 0) en.dr.splice(k, 1); else en.dr.push(i); en.t = Date.now(); pruneEntry(b.dataset.c); saveSession(); render(); }
   else if (a === 'imp-yes') { applyImport(V.pendingImport); V.pendingImport = null; render(); toast('Backup imported'); }
   else if (a === 'imp-no') { V.pendingImport = null; render(); }
   else if (a === 'lvl') { lvlUp(b.dataset.k, +b.dataset.d); render(); toast(lvlLabel(b.dataset.k)); }
