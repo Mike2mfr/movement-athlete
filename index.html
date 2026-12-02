@@ -514,14 +514,15 @@ function mondayOf(d){ const x = new Date(d.getFullYear(), d.getMonth(), d.getDat
 function todayPos(){
   const start = parseISO(S.profile.startDate), now = new Date();
   const t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const diff = Math.round((t - start)/86400000);
+  const z = pzOf(t), diff = Math.round((t - start)/86400000) - 7 * z.n;
+  if (z.inP && diff >= 0) return { week: Math.min(12, Math.floor(diff/7)+1), dayIdx: diff%7, tv: iso(t) };
   const off = (S.profile.focus && S.profile.focus.cyc === +(S.profile.cycle || 1)) ? 56 : 0;
   if (diff < off) return {week: off ? 9 : 1, dayIdx:0, before:true, days: off - diff};
   const week = Math.floor(diff/7)+1;
   if (week > 12) return {week:12, dayIdx:6, after:true};
   return {week, dayIdx: diff%7};
 }
-function dateOf(week, dayIdx){ const d = parseISO(S.profile.startDate); d.setDate(d.getDate() + (week-1)*7 + dayIdx); return d; }
+function dateOf(week, dayIdx){ if (TV && week === TV.w && dayIdx === TV.di) return parseISO(TV.ds); const d = parseISO(S.profile.startDate); d.setDate(d.getDate() + (week-1)*7 + dayIdx); pausedMons().forEach(p => { if (iso(mondayOf(d)) >= p) d.setDate(d.getDate() + 7); }); return d; }
 
 /* ---------- state ---------- */
 const LS_KEY = 'ma2-state-v1';
@@ -1477,7 +1478,7 @@ function dedupe(sess, week, dk){
   if (dk === 'D6' && altChoice(week, 'D6') === 'HB') { const rows = sess.rows.filter(r => !(r[0] === 'H2' && /handstand → bridge/i.test(r[1]))); if (rows.length !== sess.rows.length) return Object.assign({}, sess, { rows }); }
   return sess;
 }
-function sessionOf(week, dayKey, gymOnly){ const x = dedupe(sessionOf0(week, dayKey, gymOnly), week, dayKey); return x && papApply(pstApply(focusRx(rotApply(x, week, dayKey)), week, dayKey), week, dayKey); }
+function sessionOf(week, dayKey, gymOnly){ if (TV && week === TV.w && dayKey === TV.dk) return tvSession(); const x = dedupe(sessionOf0(week, dayKey, gymOnly), week, dayKey); return x && papApply(pstApply(focusRx(rotApply(x, week, dayKey)), week, dayKey), week, dayKey); }
 function sessionOf0(week, dayKey, gymOnly){
   const ph = phaseOf(week), pi = P.phases.indexOf(ph), base = altApply(skillApply(cycApply(ph.days[dayKey] || null, pi, dayKey), week, dayKey, false), week, dayKey);
   if (!base || gymOnly || !P.bw) return base;
@@ -1486,13 +1487,148 @@ function sessionOf0(week, dayKey, gymOnly){
   return alt ? Object.assign({ bw: true }, alt) : base;
 }
 const isDeload = w => w === 4 || w === 8;
-function logKey(week, dayKey){ return (cycN() > 1 ? 'c' + cycN() + '-' : '') + 'w' + pad(week) + '-' + dayKey; }
+function logKey(week, dayKey){ if (TV && week === TV.w && dayKey === TV.dk) return (cycN() > 1 ? 'c' + cycN() + '-' : '') + 'tv-' + TV.ds; return (cycN() > 1 ? 'c' + cycN() + '-' : '') + 'w' + pad(week) + '-' + dayKey; }
 function getLog(week, dayKey){ return S.logs[logKey(week, dayKey)]; }
 function ensureLog(week, dayKey){
   const k = logKey(week, dayKey);
   if (!S.logs[k]) S.logs[k] = { week, day: dayKey, readiness: null, entries: {}, v: 5, sk: skSnap() };
   else if (!S.logs[k].sk && !Object.keys(S.logs[k].entries || {}).length) S.logs[k].sk = skSnap();
   return S.logs[k];
+}
+
+/* ---------- travel mode (hotel-room sessions) ---------- */
+// t = shortest session (min) that includes the row · sp = needs ~2×2 m cleared (sm = small-room version)
+// g = hotel-gym upgrade by equipment (bar, db, bench, cable) · jump = louder version, gym only
+const TRV_WU_U = { c: 'TA', n: 'Room warm-up: wrists + shoulders', rx: '1 set × the drills', note: '1 set = wrist circles + palm and back-of-hand rocks 40s · cat-cow ×8 · band pull-aparts ×15 · band dislocates ×10 · scapula push-ups ×10 · chest-to-wall handstand 2 × 20s. Easy pace, nothing to failure. Rest 15s', cat: 'MOB', t: 20 };
+const TRV_WU_L = { c: 'TA', n: 'Room warm-up: ankles + hips', rx: '1 set × the drills', note: '1 set = ankle rocks ×10/side · hip circles ×5/side · 90/90 switches ×8 · cossack squat ×5/side · glute bridge ×12 · deep squat hold 40s. Easy pace. Rest 15s', cat: 'MOB', t: 20 };
+const TRV = {
+  D1: { title: 'Hotel · One-arm handstand + Pull', why: 'Keeps the one-arm handstand line and your one-arm pull strength. The band and a towel in the door replace the bar.', rows: [
+    TRV_WU_U,
+    { c: 'TB', n: 'One-arm wall holds', rx: '4 sets × 10–15s/side', note: 'Chest-to-wall, shift onto one arm, free hand ready on the wall. Shoulder pushed tall, ribs in. Stop the set when the line breaks. Rest 90s', cat: 'HS', t: 20 },
+    { c: 'TC', n: 'Band one-arm row (door anchor)', rx: '4 sets × 6–8/arm', note: 'Band anchored at chest height in the door hinge side. Stand far enough back for a hard set, row to the ribs, 2s squeeze, 3s back. Finish each set with 2 reps left. Rest 90s', cat: 'STR', t: 20, g: { bar: ['One-arm pull-up: singles + slow lowers', '4 sets × 1 + 1 lower/arm', 'Strict single from a dead hang, then from the top lower as slowly as you can (aim 5s, with pauses at 90° and the bottom). Rest 2–3 min'] } },
+    { c: 'TD', n: 'Free handstand holds', rx: '5 sets × 20–40s', note: 'Needs about 2.4 m to the ceiling at your height and a clear landing on the side. Low ceiling? Do back-to-wall toe-pull holds instead. Rest 90s', cat: 'HS', t: 40, sp: 1, sm: ['Back-to-wall handstand: toe pulls', '5 sets × 20–30s', 'Heels on the wall, pull the toes off and balance as long as you can, touch back, repeat. Rest 90s'] },
+    { c: 'TE', n: 'Towel door isometric: one-arm top hold', rx: '3 sets × 10s/arm', note: 'Knot a towel, trap the knot on the far side of a closed door (the door opens away from you) at chest height. Lean back to straight arm, then pull to the top and hold hard, elbow tucked. Test the door first. Rest 60s', cat: 'STR', t: 40, g: { bar: ['One-arm hang', '3 sets × 20s/arm', 'Active shoulder, slight bend allowed. Rest 90s'] } },
+    { c: 'TF', n: 'Band one-arm high pull-down', rx: '3 sets × 8/arm', note: 'Anchor at the top of the door. Kneel, pull down to the shoulder like a one-arm pull-up, 3s up. Rest 60s', cat: 'STR', t: 60, g: { cable: ['Cable one-arm pull-down', '3 sets × 6–8/arm', 'Heavy, full stretch at the top, 3s up. Rest 90s'] } },
+    { c: 'TG', n: 'Side plank reach-through', rx: '3 sets × 8/side', note: 'Side line for the one-arm handstand: long body, thread the top arm under and back. Rest 45s', cat: 'CORE', t: 60 },
+    { c: 'TH', n: 'Bridge: wall walk-down + stand-up', rx: '3 sets × 2', note: 'Back to the wall, walk the hands down into a bridge, walk back up. Go only as low as is smooth. Rest 60s', cat: 'MOB', t: 40 },
+  ] },
+  D2: { title: 'Hotel · Legs + arching', why: 'Quiet leg strength (no jumps for the room below) and your arching priority: macaco and aú de frente.', rows: [
+    TRV_WU_L,
+    { c: 'TB', n: 'Macaco + aú de frente practice (slow)', rx: '5 sets × 2/side', note: 'On the carpet with a cleared 2×2 m. Slow macaco from the squat, then aú de frente kicks to the bed edge as a soft landing. Fresh, perfect reps only. Rest 60s', cat: 'FLOW', t: 20, sp: 1, sm: ['Macaco prep: squat to bridge reach', '4 sets × 3/side', 'Sit low, reach one hand back to the floor, push the hips up into a one-arm bridge and step through. Rest 60s'] },
+    { c: 'TC', n: 'Backpack Bulgarian split squat', rx: '4 sets × 8/leg', note: 'Rear foot on the bed or chair, backpack or suitcase in the arms. 3s down, finish with 2 reps left. Rest 90s', cat: 'STR', t: 20, g: { db: ['Dumbbell Bulgarian split squat', '4 sets × 6–8/leg', 'Heaviest pair you can control, 3s down, 2 reps in reserve. Rest 2 min'] } },
+    { c: 'TD', n: 'Pistol to the bed edge', rx: '3 sets × 5/leg', note: 'Sit down onto the bed edge on one leg, pause 1s, stand up without rocking. Use a lower chair as it gets easy. Rest 90s', cat: 'STR', t: 40 },
+    { c: 'TE', n: 'Speed squats, feet stay down', rx: '4 sets × 6', note: 'Quiet power: drop fast, drive up as fast as you can onto the toes without leaving the floor. Rest 60s', cat: 'STR', t: 60, jump: ['Tuck jumps (gym floor)', '4 sets × 5', 'Full reset between reps, land soft. Rest 60s'] },
+    { c: 'TF', n: 'Nordic curl, heels under the bed', rx: '3 sets × 4', note: 'Kneel on a folded towel or pillow, hook the heels under the bed frame (check it holds first), lower slowly, catch with the hands, push back up. Rest 2 min', cat: 'STR', t: 40 },
+    { c: 'TG', n: 'Tibialis raise against the wall', rx: '3 sets × 20', note: 'Back on the wall, feet forward, lift the toes high. Rest 45s', cat: 'STR', t: 60 },
+    { c: 'TH', n: 'Single-leg calf raise on a step', rx: '3 sets × 12/leg', note: 'Door frame or bathroom step, full stretch at the bottom, 1s at the top. Rest 45s', cat: 'STR', t: 60 },
+    { c: 'TI', n: 'Hips: 90/90 + couch stretch', rx: '1 set × the drills', note: '1 set = 90/90 hold 60s/side · couch stretch against the bed 60s/side. 4–6/10 stretch feeling. Rest 15s', cat: 'MOB', t: 60 },
+  ] },
+  D3: { title: 'Hotel · Press + HSPU + Bridge', why: 'Handstand push strength and press work at the wall, plus the main bridge day.', rows: [
+    TRV_WU_U,
+    { c: 'TB', n: 'Wall HSPU', rx: '4 sets × 3–5', note: 'Folded towel under the head. Chest-to-wall or back-to-wall, 3s down, stop with 1 good rep left. Rest 2 min', cat: 'HS', t: 20 },
+    { c: 'TC', n: 'Floor L-sit', rx: '5 sets × 10s', note: 'Hands on the floor or on two books, push the shoulders down hard. Straddle if the full L-sit is too much. Rest 60s', cat: 'CORE', t: 20 },
+    { c: 'TD', n: 'Bridge push-ups + crab reach', rx: '3 sets × 6', note: 'Up into the bridge, 1 bridge push-up, sit down and crab-reach to the other side. Clear the floor beside the bed. Rest 60s', cat: 'MOB', t: 20 },
+    { c: 'TE', n: 'Wall press lean: hips up the wall', rx: '4 sets × 5', note: 'Back-to-wall, hands 30 cm from it, lean the shoulders forward and slide the hips up the wall with straight legs. Rest 90s', cat: 'HS', t: 40 },
+    { c: 'TF', n: 'Pike push-up, feet on the bed', rx: '3 sets × 8', note: 'Hips high over the hands, head to the floor between the hands. 2 reps in reserve. Rest 90s', cat: 'STR', t: 40 },
+    { c: 'TG', n: 'Planche lean leg slides', rx: '3 sets × 10/side', note: 'Push-up position, lean forward past the hands, slide one leg out and back. Rest 60s', cat: 'STR', t: 60 },
+    { c: 'TH', n: 'Pike compression lifts', rx: '3 sets × 10', note: 'Seated pike, hands beside the knees, lift both heels. Rest 45s', cat: 'CORE', t: 60 },
+    { c: 'TI', n: 'Band shoulder care: external rotation + Y raise', rx: '2 sets × 15 each', note: 'Light band, slow. Rest 30s', cat: 'MOB', t: 60, g: { cable: ['Cable external rotation + Y raise', '2 sets × 15 each', 'Light, slow. Rest 30s'] } },
+  ] },
+  D4: { title: 'Hotel · Lower + Floreio + Splits', why: 'Single-leg strength, quiet floreio work and the splits, with a drop-back to the bed for the arch.', rows: [
+    TRV_WU_L,
+    { c: 'TB', n: 'Shrimp squat', rx: '4 sets × 5/leg', note: 'Back knee down onto a folded towel, hold the back foot or reach forward. 2 reps in reserve. Rest 90s', cat: 'STR', t: 20 },
+    { c: 'TC', n: 'Single-leg RDL with the suitcase', rx: '3 sets × 8/leg', note: 'Suitcase or backpack in the opposite hand, hips square, long back. Rest 60s', cat: 'STR', t: 60, g: { db: ['Single-leg RDL with a dumbbell', '3 sets × 8/leg', 'Heavy enough for 2 reps in reserve. Rest 90s'] } },
+    { c: 'TD', n: 'Floreio, quiet: QDR holds + slow macaco', rx: '5 sets × the drills', note: '1 set = queda de rins hold 5s/side · 1 slow macaco/side · aú de frente to the bed edge ×1. Cleared 2×2 m. Rest 60s', cat: 'FLOW', t: 20, sp: 1, sm: ['QDR holds + macaco prep', '4 sets × the drills', '1 set = queda de rins hold 8s/side · macaco prep (squat to one-arm bridge) ×2/side. Rest 60s'] },
+    { c: 'TE', n: 'Bridge: drop-back to the bed', rx: '4 sets × 3', note: 'Stand with your back to the bed, arch back until the hands land on the mattress, push back up to standing. Stack pillows to make it higher, remove them as it gets easy. Rest 60s', cat: 'MOB', t: 40 },
+    { c: 'TF', n: 'Splits: front + middle', rx: '1 set × the drills', note: '1 set = active front split lifts ×6/side · front split hold 60s/side · middle split hold 2 × 60s. 4–6/10 stretch feeling. Rest 15s', cat: 'MOB', t: 40 },
+    { c: 'TG', n: 'Reverse hyper off the bed edge', rx: '3 sets × 12', note: 'Hips on the edge, hold the mattress, lift straight legs to body line. Rest 60s', cat: 'STR', t: 60 },
+    { c: 'TH', n: 'Band Pallof press + side plank', rx: '3 sets × 10/side', note: 'Pallof press with the band in the door, then a 20s side plank. Rest 45s', cat: 'CORE', t: 60 },
+  ] },
+  D5: { title: 'Hotel · Handstand shapes + Straight-arm', why: 'Handstand shapes at the wall, straight-arm strength on the floor and compression.', rows: [
+    TRV_WU_U,
+    { c: 'TB', n: 'Handstand shapes at the wall', rx: '5 sets × 30s', note: 'Chest-to-wall, change shape every 5–10s in random order: straddle, tuck, pike, one leg. Rest 90s', cat: 'HS', t: 20, sp: 0 },
+    { c: 'TC', n: 'Advanced-tuck planche holds', rx: '5 sets × 8–10s', note: 'On the floor or on two books, flat back, hips at shoulder height. Stop with 2s left. Rest 90s', cat: 'STR', t: 20 },
+    { c: 'TD', n: 'One-arm shift holds at the wall', rx: '3 sets × 10s/side', note: 'Straight, tuck or straddle. Rest 90s', cat: 'HS', t: 40 },
+    { c: 'TE', n: 'Floor lever holds', rx: '5 sets × 6–8s', note: 'Lying on your back holding the bed frame or a heavy door bottom behind your head, lift to a straddle or one-leg lever. Stop 2s short of failure. Rest 90s', cat: 'STR', t: 40, g: { bar: ['Front lever holds on the bar', '5 sets × 5–8s', 'Straddle or one leg, stop 2s short. Rest 2 min'] } },
+    { c: 'TF', n: 'V-sit holds', rx: '4 sets × 10s', note: 'Hands on the floor or books. Rest 60s', cat: 'CORE', t: 40 },
+    { c: 'TG', n: 'Bridge: straight-arm hold', rx: '3 sets × 20s', note: 'Straight arms, push the chest toward the wall behind you. Rest 45s', cat: 'MOB', t: 40 },
+    { c: 'TH', n: 'Lying leg raise to candlestick', rx: '3 sets × 8', note: 'Slow, back stays heavy until the hips lift. Rest 45s', cat: 'CORE', t: 60 },
+    { c: 'TI', n: 'Wrist curls with water bottles', rx: '2 sets × 20 each', note: 'Flexors and extensors, light. Rest 30s', cat: 'STR', t: 60, g: { db: ['Wrist curls with light dumbbells', '2 sets × 20 each', 'Flexors and extensors. Rest 30s'] } },
+  ] },
+  D6: { title: 'Hotel · Movement day', why: 'Play and skill, quiet: handstand play, arching flow, juggling, long mobility.', rows: [
+    { c: 'TA', n: 'Joint mobility flow', rx: '1 set × the drills', note: '1 set = neck, wrists, shoulders, spine, hips, knees, ankles, ~1 min each, smooth circles. Rest 15s', cat: 'MOB', t: 20 },
+    { c: 'TB', n: 'Handstand play', rx: '1 set × 10 min', note: 'Kick-ups on both legs, best holds, shapes. Wall versions if the ceiling is low', cat: 'HS', t: 20 },
+    { c: 'TC', n: 'Macaco + aú de frente: slow, connected', rx: '1 set × 8 min', note: 'Cleared 2×2 m on the carpet, bed edge as a landing. Link them slowly, both sides', cat: 'FLOW', t: 20, sp: 1, sm: ['Bridge rocks + macaco prep', '1 set × 8 min', 'Rock forward and back in the bridge, then squat-to-one-arm-bridge reaches both sides'] },
+    { c: 'TD', n: 'Slow ginga + floor transitions', rx: '3 sets × 3 min', note: 'Quiet, low and smooth: ginga, negativa, rolê, QDR. Rest 60s', cat: 'FLOW', t: 40, sp: 1, sm: ['Slow ginga in place', '3 sets × 2 min', 'Small steps, low and smooth. Rest 60s'] },
+    { c: 'TE', n: 'Juggling: 5-ball cascade', rx: '1 set × 10 min', note: 'If you packed the balls. Over the bed so drops are quiet', cat: 'FLOW', t: 60 },
+    { c: 'TF', n: 'Long mobility: shoulders, hips, splits', rx: '1 set × 12 min', note: 'Shoulders against the wall, pancake, half split, couch stretch at the bed. 4–6/10 feeling', cat: 'MOB', t: 40 },
+    { c: 'TG', n: 'Handstand → bridge (optional)', rx: '4 sets × 1', note: 'Only with a cleared 2×2 m, high ceiling and a soft floor: kick up, lower the feet over into the bridge with control. Rest 60s', cat: 'HS', t: 60, sp: 1 },
+  ] },
+};
+const TRV_EQ = [['bar', 'Pull-up bar'], ['db', 'Dumbbells'], ['cable', 'Cables']];
+const TRV_PACK = 'resistance band + a door anchor, juggling balls, a towel; wobble blocks if your bag has room';
+let TV = null, PZC = { k: '', v: [] };
+function trip(){ const t = S.profile.trip; return t && t.from && t.to && t.from <= t.to ? t : null; }
+function pausedMons(){
+  const t = trip(), k = t ? [t.from, t.to, t.pause, S.profile.startDate].join() : '';
+  if (PZC.k === k) return PZC.v;
+  const out = [];
+  if (t && t.pause !== false) for (let m = mondayOf(parseISO(t.from)); iso(m) <= t.to; m.setDate(m.getDate() + 7)) {
+    let n = 0; for (let i = 0; i < 7; i++) { const d = new Date(m); d.setDate(d.getDate() + i); const s = iso(d); if (s >= t.from && s <= t.to) n++; }
+    if (n >= 4 && iso(m) >= S.profile.startDate) out.push(iso(m));
+  }
+  PZC = { k, v: out }; return out;
+}
+function pzOf(d){ const m = iso(mondayOf(d)), P = pausedMons(); return { n: P.filter(p => p < m).length, inP: P.includes(m) }; }
+function tvDay(ds){ const t = trip(); return !!t && ((ds >= t.from && ds <= t.to) || pzOf(parseISO(ds)).inP); }
+function tvDays(){ const t = trip(); if (!t) return []; const P = pausedMons(), a = P.length ? iso(parseISO(P[0])) < t.from ? P[0] : t.from : t.from; let b = t.to; if (P.length) { const e = parseISO(P[P.length - 1]); e.setDate(e.getDate() + 6); if (iso(e) > b) b = iso(e); } const out = []; for (let d = parseISO(a); iso(d) <= b && out.length < 31; d.setDate(d.getDate() + 1)) out.push(iso(d)); return out; }
+function tvCtx(ds){
+  const d = parseISO(ds), di = (d.getDay() + 6) % 7, p = posOfDate(d);
+  let w;
+  if (p && !p.tv) w = p.week;
+  else { const raw = Math.floor((d - parseISO(S.profile.startDate)) / 864e5) - 7 * pzOf(d).n; w = Math.max(1, Math.min(12, Math.floor(raw / 7))); }
+  return { w, di, dk: DAYKEYS[di], ds };
+}
+function tvOpt(lg){ const t = trip() || {}, l = lg || {}; return { min: +(l.tvt || t.min || 40), room: l.tvr || t.room || 'small', gym: l.tvg != null ? !!l.tvg : false, eq: l.tveq || t.eq || [] }; }
+function tvJet(){ const t = trip(); if (!t || !t.jet || !TV) return false; return Math.round((parseISO(TV.ds) - parseISO(t.from)) / 864e5) < 2 && TV.ds >= t.from; }
+function tvSession(){
+  const T = TRV[TV.dk]; if (!T) return null;
+  const o = tvOpt(S.logs[logKey(TV.w, TV.dk)]), rows = [];
+  T.rows.forEach(r => {
+    if (r.t > o.min) return;
+    let n = r.n, rx = r.rx, note = r.note;
+    if (o.gym) { const k = Object.keys(r.g || {}).find(k => o.eq.includes(k)); if (k) [n, rx, note] = r.g[k]; if (r.jump) [n, rx, note] = r.jump; }
+    else if (r.sp && o.room === 'small') { if (!r.sm) return; [n, rx, note] = r.sm; }
+    rows.push([r.c, n, [rx, rx, rx, rx], note, r.cat, '']);
+  });
+  return { tv: true, title: T.title, sub: o.gym ? 'Hotel gym' : o.room === 'small' ? 'Small room · quiet' : 'Cleared room · quiet', why: T.why, rows };
+}
+function tvHead(){
+  const t = trip(), today = iso(new Date()), f = s => parseISO(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const P = pausedMons(), D = tvDays();
+  let h = `<div class="top"><div class="wk-title"><small>Travel · ${esc(f(t.from))} – ${esc(f(t.to))}${P.length ? ' · program paused' : ''}</small>Hotel sessions</div><div class="wk-nav"><button class="btn ghost" data-act="tv-exit">Program</button></div></div>`;
+  h += `<div class="days" role="tablist" style="${D.length > 7 ? 'grid-template-columns:repeat(7,1fr);row-gap:6px' : ''}">` + D.map(s => { const d = parseISO(s), i = (d.getDay() + 6) % 7, lg = S.logs[(cycN() > 1 ? 'c' + cycN() + '-' : '') + 'tv-' + s], n = lg ? Object.keys(lg.entries || {}).filter(k => /^T[A-Z]$/.test(k)).length : 0;
+    return `<button class="day ${s === V.tv ? 'sel' : ''} ${s === today ? 'today' : ''}" data-act="tv-day" data-d="${s}" role="tab" aria-selected="${s === V.tv}">${n ? '<em class="dot"></em>' : ''}<b>${DAYSHORT[i]}</b><span>${d.getDate()}/${d.getMonth() + 1}</span></button>`; }).join('') + '</div>';
+  if (P.length) { const nx = new Date(parseISO(P[P.length - 1])); nx.setDate(nx.getDate() + 7); const z = posOfDate(nx); h += `<div class="mut" style="font-size:12.5px;margin:0 0 10px">The program is paused for ${P.length === 1 ? 'this week' : P.length + ' weeks'}${z && !z.tv ? `: week ${z.week} starts ${esc(nx.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }))}` : ''}. Hotel sessions don't change your levels.</div>`; }
+  return h;
+}
+function tvControls(sess, lg){
+  const o = tvOpt(lg), c = (act, v, on, l) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${on}">${l}</button>`;
+  let h = `<div class="ready"><span class="lbl">Time</span>${[20, 40, 60].map(m => c('tv-t', m, o.min === m, m + ' min')).join('')}</div>`;
+  h += `<div class="ready"><span class="lbl">Hotel gym</span>${c('tv-g', 0, !o.gym, 'No')}${c('tv-g', 1, o.gym, 'Yes')}</div>`;
+  if (o.gym) h += `<div class="ready"><span class="lbl">There's</span>${TRV_EQ.map(([k, l]) => c('tv-eq', k, o.eq.includes(k), l)).join('')}</div>`;
+  else h += `<div class="ready"><span class="lbl">Room</span>${c('tv-r', 'small', o.room === 'small', 'Small')}${c('tv-r', 'big', o.room === 'big', '2×2 m cleared')}</div>`;
+  const hs = sess.rows.some(r => /handstand|hspu|shapes/i.test(r[1])), band = sess.rows.some(r => /band|door/i.test(r[1] + r[3]));
+  const safe = [hs ? 'Handstands: at 1m93 you need about 2.4 m to the ceiling for free holds; otherwise stay at the wall' : '', band ? 'Test the door anchor or towel knot with a gentle pull before you trust it, and use a door that opens away from you' : ''].filter(Boolean);
+  h += `<div class="banner info" style="margin:0 0 12px"><div><b>${o.gym ? 'Hotel gym version' : 'Hotel room · quiet'}</b>${o.gym ? 'The room session with gym upgrades for what you ticked. Jumps are back in on the gym floor.' : 'No jumps or hard landings, for the room below. Kit: the band, a towel, the bed, a chair, your suitcase or backpack, water bottles.'}${safe.length ? '<br>' + safe.map(esc).join('<br>') : ''}<br><span class="mut">Packing list: ${esc(TRV_PACK)}.</span></div></div>`;
+  return h;
+}
+function tvBanner(){
+  const t = trip(), today = iso(new Date()); if (!t || t.to < today) return '';
+  const f = s => parseISO(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), P = pausedMons();
+  let resume = '';
+  if (P.length) { const nx = parseISO(P[P.length - 1]); nx.setDate(nx.getDate() + 7); const z = posOfDate(nx); if (z && !z.tv) resume = ` The program pauses; week ${z.week} starts ${nx.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}.`; }
+  return `<div class="banner info"><div><b>Trip · ${esc(f(t.from))} – ${esc(f(t.to))}</b>Hotel-room sessions are ready for those days.${esc(resume)}<div style="margin-top:8px"><button class="btn ghost" data-act="tv-open">Open travel sessions</button></div></div></div>`;
 }
 
 /* ---------- adjustment engine ---------- */
@@ -1590,7 +1726,7 @@ function fatigueFlag(){
 
 /* ---------- view state ---------- */
 const pos0 = todayPos();
-let V = { tab:'today', week: pos0.week, dayIdx: pos0.dayIdx, open: null, confirmReset:false, sDate: iso(new Date()), sEdit: null, sDel: null };
+let V = { tab:'today', week: pos0.week, dayIdx: pos0.dayIdx, tv: pos0.tv || (tvDay(iso(new Date())) ? iso(new Date()) : null), open: null, confirmReset:false, sDate: iso(new Date()), sEdit: null, sDel: null };
 try { const t = localStorage.getItem('ma2-tab'); if (t) V.tab = t; } catch(e){}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1620,6 +1756,7 @@ function renderToday(){
   const w = V.week, di = V.dayIdx, dk = DAYKEYS[di];
   const ph = phaseOf(w);
   let h = '';
+  if (TV) h += tvHead(); else {
   h += `<div class="top"><div class="wk-title"><small>${focusOn() ? 'Focus block' : 'Cycle ' + cycN()} · ${esc(ph.name)} · ${esc(ph.title)}</small>Week ${w}</div>
     <div class="wk-nav"><button class="icon-btn" data-act="wk" data-d="-1" aria-label="Previous week" ${w<=wMin()?'disabled':''}>‹</button><button class="icon-btn" data-act="wk" data-d="1" aria-label="Next week" ${w>=12?'disabled':''}>›</button></div></div>`;
   h += '<div class="weeks" aria-hidden="true">' + Array.from({length:12}, (_,i) => i + 1 < wMin() ? '' : `<i class="${i+1===w?'cur':(i+1<pos.week?'done':'')} ${isDeload(i+1)||i===11?'dl':''}"></i>`).join('') + '</div>';
@@ -1628,10 +1765,11 @@ function renderToday(){
     let dot = '';
     if (lg && sess) { const sp = shortPlan(w, k, lg), tot = sess.rows.filter(r => r[2].some(Boolean) && r[0] !== 'R' && !sp.skip.has(r[0])).length, n = Object.keys(lg.entries).filter(k => k !== 'EVE' && k !== 'DAY' && k !== 'XTR' && k !== 'FLX' && k !== 'PHB' && k !== 'TND' && k !== 'WBK' && !/^RB-/.test(k) && !(lg.entries[k].ez && !lg.entries[k].r && !lg.entries[k].res && !(lg.entries[k].dr || []).length)).length; if (n) dot = `<em class="dot ${n >= tot ? '' : 'part'}"></em>`; }
     const d = dateOf(w, i);
-    return `<button class="day ${i===di?'sel':''} ${w===pos.week&&i===pos.dayIdx&&!pos.before?'today':''}" data-act="day" data-i="${i}" role="tab" aria-selected="${i===di}">${dot}<b>${DAYSHORT[i]}</b><span>${d.getDate()}/${d.getMonth()+1}</span></button>`;
+    return `<button class="day ${i===di?'sel':''} ${w===pos.week&&i===pos.dayIdx&&!pos.before&&!pos.tv?'today':''}" data-act="day" data-i="${i}" role="tab" aria-selected="${i===di}">${dot}<b>${DAYSHORT[i]}</b><span>${d.getDate()}/${d.getMonth()+1}</span></button>`;
   }).join('') + '</div>';
+  }
 
-  h += cycCard(pos);
+  if (!TV) { h += tvBanner() + cycCard(pos);
   if (pos.before) h += `<div class="banner info"><div><b>${focusOn() ? 'Focus block starts' : cycN() > 1 ? 'Cycle ' + cycN() + ' starts' : 'Program starts'} in ${pos.days} day${pos.days>1?'s':''}</b>${focusOn() ? 'It' : 'Week 1'} begins ${(focusOn() ? dateOf(9, 0) : parseISO(S.profile.startDate)).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}. You can change the start date in Settings.</div></div>`;
   if (isDeload(w)) h += `<div class="banner"><div><b>Deload week</b>About half the sets, same quality. Leave the reps in the tank.</div></div>`;
   if (w === 12 && dk !== 'D7') { const t = P.tests[TEST_BY_DAY[dk]]; h += `<div class="banner"><div><b>Test week · ${esc(t[1])}</b>${esc(t[2])}. Log results under Progress.</div></div>`; }
@@ -1639,6 +1777,8 @@ function renderToday(){
   if (focusOn() && dk !== 'D7') h += `<div class="banner info"><div><b>Focus block · ${esc(FOCUS.filter(f => focusOn().includes(f[0])).map(f => f[1]).join(' + '))}</b>Your focus skills get one extra set. The other strength work is at half sets, enough to keep it. The rest of the skill work stays as it is. Week 12 is a re-test.</div></div>`;
   const ff = fatigueFlag();
   if (ff.flag && w === pos.week) h += `<div class="banner warn"><div><b>Fatigue is building up</b>${ff.bad} of your last ${ff.n} exercises were hard or missed${ff.pain?`, with ${ff.pain} pain flag${ff.pain>1?'s':''}`:''}. Take your deload early: pick "Low" readiness for the next sessions to halve sets.</div></div>`;
+  }
+  if (TV && dk === 'D7') { h += `<div class="rest-card"><div class="eyebrow">Sunday · travel</div><h2>Rest</h2><p class="mut">Walk and explore. Optional 10-minute reset: spinal waves, a deep squat hold, a couch stretch at the bed.</p></div>` + (hidden('supps') ? '' : fastBanner(iso(dateOf(w, di)))) + foldCard('daily', dailyCard(w, dk)) + (hidden('breath') ? '' : foldCard('breath', breathCard(iso(dateOf(w, di))))) + (hidden('mind') ? '' : foldCard('mind', mindCard(iso(dateOf(w, di))))) + practiceCard(w, dk); return h; }
 
   if (dk === 'D7') {
     h += `<div class="rest-card"><div class="eyebrow">Sunday</div><h2>Rest</h2><p class="mut">Optional 10-minute reset: spinal waves 5 min, passive squat 2–5 min, passive hang 1 min. Go for a walk.</p></div>` + whyCard(w, dk);
@@ -1650,19 +1790,20 @@ function renderToday(){
   const sess = sessionOf(w, dk);
   const lg = getLog(w, dk);
   const ready = lg?.readiness || null;
-  const mini = miniDeload(w, di), low = ready === 'low' || mini;
-  h += `<div class="sess-head"><div><div class="eyebrow">${DAYSHORT[di]} · ${dateOf(w,di).toLocaleDateString(undefined,{day:'numeric',month:'short'})}</div><h2>${esc(sess.title)}</h2><div class="sub">${esc(sess.sub.replace(/ · ~2h| · 90–120 min/, ''))}</div><div class="sub" style="margin-top:2px">Total ≈ ${fmtDur(estSessionMin(w, dk))}, warm-up included</div></div></div>` + whyCard(w, dk);
-  if (P.bw) h += `<div class="ready bwsw"><span class="lbl">Equipment</span><button class="chip ${sess.bw ? '' : 'on'}" data-act="bwmode" data-v="0">Full gym</button><button class="chip ${sess.bw ? 'on' : ''}" data-act="bwmode" data-v="1">Bodyweight only</button></div>` + (sess.bw ? `<div class="banner info" style="margin:0 0 12px"><div><b>Bodyweight version</b>Handstand, floor, mobility and flow work stay the same; the gym exercises are swapped. You need: ${esc(P.bw.kit.replace(/\.$/, ''))}.</div></div>` : '');
+  const mini = miniDeload(w, di), jet = !ready && !!TV && tvJet(), low = ready === 'low' || mini || jet;
+  h += `<div class="sess-head"><div><div class="eyebrow">${DAYSHORT[di]} · ${dateOf(w,di).toLocaleDateString(undefined,{day:'numeric',month:'short'})}</div><h2>${esc(sess.title)}</h2><div class="sub">${esc(sess.sub.replace(/ · ~2h| · 90–120 min/, ''))}</div><div class="sub" style="margin-top:2px">Total ≈ ${fmtDur(estSessionMin(w, dk))}, warm-up included</div></div></div>` + (TV ? `<p class="mut" style="font-size:13px;margin:-4px 0 12px">${esc(sess.why)}</p>` : whyCard(w, dk));
+  if (TV) h += tvControls(sess, lg); else if (P.bw) h += `<div class="ready bwsw"><span class="lbl">Equipment</span><button class="chip ${sess.bw ? '' : 'on'}" data-act="bwmode" data-v="0">Full gym</button><button class="chip ${sess.bw ? 'on' : ''}" data-act="bwmode" data-v="1">Bodyweight only</button></div>` + (sess.bw ? `<div class="banner info" style="margin:0 0 12px"><div><b>Bodyweight version</b>Handstand, floor, mobility and flow work stay the same; the gym exercises are swapped. You need: ${esc(P.bw.kit.replace(/\.$/, ''))}.</div></div>` : '');
   h += `<div class="ready"><span class="lbl">How do you feel?</span>` + [['good','Good'],['ok','OK'],['low','Low']].map(([k,l]) => `<button class="chip ${ready===k?'on':''}" data-act="ready" data-v="${k}">${l}</button>`).join('') + `</div>`;
   const OA = otAdjust(w, di); h += otAdjBanner(w, di, sess.rows);
   const SP = shortPlan(w, dk, lg); h += painCard(w, di, SP) + retCard(w, di);
   if (sess.rot && sess.rot.length) h += `<div class="mut" style="font-size:12.5px;margin:0 0 10px">Rotating out this week: ${esc(sess.rot.map(r => clean(r[1]).split(/ [(:·]/)[0]).join(', '))}. ${sess.rot.length > 1 ? 'They alternate' : 'It alternates'} weeks so the main work stays fresh.</div>`;
   const spSkip = sess.rows.filter(r => SP.skip.has(r[0])), spTrim = sess.rows.filter(r => SP.trim.has(r[0]) && !SP.skip.has(r[0]));
-  if (SHORT['P' + (P.phases.indexOf(phaseOf(w)) + 1)]?.[dk]) h += `<div class="ready"><span class="lbl">Session length</span><button class="chip ${SP.on ? '' : 'on'}" data-act="short" data-v="0">Full</button><button class="chip ${SP.on ? 'on' : ''}" data-act="short" data-v="1">Short</button><span class="mut num" style="font-size:12.5px;margin-left:auto">≈ ${fmtDur(estSessionMin(w, dk, SP))}</span></div>`;
+  if (!TV && SHORT['P' + (P.phases.indexOf(phaseOf(w)) + 1)]?.[dk]) h += `<div class="ready"><span class="lbl">Session length</span><button class="chip ${SP.on ? '' : 'on'}" data-act="short" data-v="0">Full</button><button class="chip ${SP.on ? 'on' : ''}" data-act="short" data-v="1">Short</button><span class="mut num" style="font-size:12.5px;margin-left:auto">≈ ${fmtDur(estSessionMin(w, dk, SP))}</span></div>`;
   h += `<div class="ready"><span class="lbl">Rest stretches</span><button class="chip ${rsOn() ? 'on' : ''}" data-act="rstr" data-v="1">On</button><button class="chip ${rsOn() ? '' : 'on'}" data-act="rstr" data-v="0">Off</button></div>`;
   const RSM = restStretchMap(sess, dk);
   if (SP.on) h += `<div class="banner info" style="margin:0 0 12px"><div><b>Short session</b>${spSkip.length} non-essential exercise${spSkip.length === 1 ? '' : 's'} skipped and ${spTrim.length} with half the sets. The skill work (handstand, one-arm, press, flare, B-twist) and the main strength lifts stay. Skipped ones are listed at the bottom if you want one back.</div></div>`;
-  if (mini && ready !== 'low') h += `<div class="banner warn" style="margin:0 0 12px"><div><b>Mini-deload: sets halved</b>Your last 3 sessions were marked Low readiness, so for 3 sessions you do half the sets at the same loads. Fatigue drops fast this way while strength holds.</div></div>`;
+  if (jet) h += `<div class="banner warn" style="margin:0 0 12px"><div><b>Jet lag: sets halved</b>First 2 travel days. Pick Good or OK above if you feel fresh.</div></div>`;
+  else if (mini && ready !== 'low') h += `<div class="banner warn" style="margin:0 0 12px"><div><b>Mini-deload: sets halved</b>Your last 3 sessions were marked Low readiness, so for 3 sessions you do half the sets at the same loads. Fatigue drops fast this way while strength holds.</div></div>`;
   else if (low) h += `<div class="banner warn" style="margin:0 0 12px"><div><b>Low readiness: sets halved</b>Keep the quality, cut the volume. Handstand work is practice, not a workout.</div></div>`;
 
   const lv = levelsBefore(w, di);
@@ -1755,7 +1896,7 @@ function renderToday(){
       const why = [];
       if (st.why.length) why.push(st.why[st.why.length-1]);
       if (st.pain && !isDeload(w)) why.push('You flagged pain last time, so sets are halved. Keep the shoulder and wrist ability work going.');
-      if (low) why.push(mini && ready !== 'low' ? 'Mini-deload after 3 low-readiness days: sets halved.' : 'Low readiness today: sets halved.');
+      if (low) why.push(jet ? 'Jet lag: sets halved for the first 2 travel days.' : mini && ready !== 'low' ? 'Mini-deload after 3 low-readiness days: sets halved.' : 'Low readiness today: sets halved.');
       if (why.length) h += `<div class="why">${why.map(esc).join('<br>')}</div>`;
       h += `<div class="rate" role="group" aria-label="How did it go">${RATINGS.map(([k,l]) => `<button class="chip ${k} ${e?.r===k?'on':''}" data-act="rate" data-c="${code}" data-v="${k}">${l}</button>`).join('')}</div>`;
       h += `<div class="field"><input type="text" id="res-${w}-${dk}-${code}" data-act="res" data-c="${code}" value="${esc(e?.res||'')}" placeholder="Result, e.g. 18s best · +35kg · 3 clean" inputmode="text" aria-label="Result"></div>`;
@@ -1773,7 +1914,7 @@ function renderToday(){
   }
   const tot = sess.rows.filter(r => r[2].some(Boolean) && r[0] !== 'R' && (!SP.skip.has(r[0]) || (lg && lg.entries[r[0]] && !(lg.entries[r[0]].ez && !lg.entries[r[0]].r && !lg.entries[r[0]].res && !(lg.entries[r[0]].dr || []).length)))).length, n = lg ? Object.keys(lg.entries).filter(k => k !== 'EVE' && k !== 'DAY' && k !== 'XTR' && k !== 'FLX' && k !== 'PHB' && k !== 'TND' && k !== 'WBK' && !/^RB-/.test(k) && !(lg.entries[k].ez && !lg.entries[k].r && !lg.entries[k].res && !(lg.entries[k].dr || []).length)).length : 0;
   h += `<div class="complete"><span><b class="num">${n}/${tot}</b> logged</span><span class="mut">Easy twice in a row steps it up · Hard twice or missed steps it down</span></div>`;
-  h += ((dk === 'D4' || dk === 'D6') ? comboCard() : '') + questCard(w);
+  h += ((dk === 'D4' || dk === 'D6') ? comboCard() : '') + (TV ? '' : questCard(w));
   h += (hidden('supps') ? '' : fastBanner(iso(dateOf(w, di)))) + foldCard('daily', dailyCard(w, dk)) + (hidden('breath') ? '' : foldCard('breath', breathCard(iso(dateOf(w, di))))) + (hidden('mind') ? '' : foldCard('mind', mindCard(iso(dateOf(w, di))))) + practiceCard(w, dk);
   return h;
 }
@@ -1935,6 +2076,7 @@ function renderGuide(){
 function renderSettings(){
   let h = `<div class="section-title">Settings</div>` + syncCard() + `<div class="card"><h3>Sections</h3><p class="mut" style="font-size:13px;margin:0 0 8px">Hide the sections you don't use. Their tab and their cards on Today disappear; your saved data stays and comes back when you show them again. The pain selector on Today keeps adapting your sessions even with Prehab hidden.</p>${HIDEABLE.map(([k, l]) => `<div class="set-row"><span><b style="font-size:14px">${l}</b></span><div style="display:flex;gap:6px"><button class="chip ${hidden(k) ? '' : 'on'}" data-act="hidesec" data-k="${k}" data-v="0" aria-pressed="${!hidden(k)}">Show</button><button class="chip ${hidden(k) ? 'on' : ''}" data-act="hidesec" data-k="${k}" data-v="1" aria-pressed="${hidden(k)}">Hide</button></div></div>`).join('')}</div><div class="card">`;
   h += `<div class="set-row"><label for="s-start">Program start (a Monday)<span class="hint">Today's session is worked out from this date</span></label><input type="date" id="s-start" value="${esc(S.profile.startDate)}"></div>`;
+  { const t = S.profile.trip || {}; h += `<div class="set-row"><span><b style="font-size:14px">Travel mode</b><span class="hint">Hotel-room sessions for these dates: quiet, small space, 20, 40 or 60 min, with hotel-gym upgrades</span></span></div><div class="set-row"><label for="s-tv-from">Travel from</label><input type="date" id="s-tv-from" value="${esc(t.from || '')}"></div><div class="set-row"><label for="s-tv-to">Travel to</label><input type="date" id="s-tv-to" value="${esc(t.to || '')}"></div><div class="set-row"><label for="s-tv-pause">Pause the program<span class="hint">A week with 4+ travel days doesn't count: the program picks up at the same week when you're back</span></label><input type="checkbox" id="s-tv-pause" ${t.pause !== false ? 'checked' : ''}></div><div class="set-row"><label for="s-tv-jet">Lighter first 2 days<span class="hint">For jet lag: sets halved unless you pick Good or OK readiness</span></label><input type="checkbox" id="s-tv-jet" ${t.jet ? 'checked' : ''}></div>${t.from ? '<div class="set-row"><span></span><button class="btn ghost" data-act="tv-clear">Clear the trip</button></div>' : ''}`; }
   h += `<div class="set-row"><span><b style="font-size:14px">Training cycle ${cycN()}</b><span class="hint">Started ${esc(S.profile.startDate)}${(S.profile.cycles || []).length ? ' · ' + S.profile.cycles.length + ' finished' : ''}. A new 12-week cycle builds on your results.</span></span><button class="btn ghost" data-act="cyc-review">Start next cycle…</button></div>`;
   h += `<div class="set-row"><label for="s-bw">Bodyweight (kg)<span class="hint">Lower-body standards are % of bodyweight</span></label><input type="number" id="s-bw" step="0.5" inputmode="decimal" value="${esc(S.profile.bw)}" style="width:90px"></div>`;
   h += `<div class="set-row"><label for="s-rm">Weighted pull-up 1RM, added kg<span class="hint">Leave empty to estimate from your 3-rep benchmark (now ${oneRM().v}kg). Used for the % loads</span></label><input type="number" id="s-rm" step="0.5" inputmode="decimal" value="${esc(S.profile.rm||'')}" placeholder="${oneRM().v}" style="width:90px"></div>`;
@@ -3790,7 +3932,7 @@ function wbPart(w, dk, lg, part){
 function miniDeload(w, di){
   if (isDeload(w) || w === 12 || typeof posOfDate !== 'function') return false;
   const prev = [], d0 = dateOf(w, di);
-  for (let k = 1; k <= 14 && prev.length < 5; k++) { const d = new Date(d0); d.setDate(d.getDate() - k); const p = posOfDate(d); if (!p) break; if (p.dayIdx === 6) continue; const lg = getLog(p.week, DAYKEYS[p.dayIdx]); prev.push(lg ? lg.readiness : null); }
+  for (let k = 1; k <= 14 && prev.length < 5; k++) { const d = new Date(d0); d.setDate(d.getDate() - k); const p = posOfDate(d); if (!p) break; if (p.tv || p.dayIdx === 6) continue; const lg = getLog(p.week, DAYKEYS[p.dayIdx]); prev.push(lg ? lg.readiness : null); }
   for (let k = 0; k <= 2; k++) if (prev[k] === 'low' && prev[k + 1] === 'low' && prev[k + 2] === 'low') return true;
   return false;
 }
@@ -3996,11 +4138,11 @@ function recapData(w){
   S.metrics.entries.filter(x => inW(x.d)).forEach(x => { const m = METRICS.find(y => y.k === x.k); if (!m || m.flat) return; const b = mBest(x.k, x.t || 1); if (b != null && (m.lower ? +x.v < b : +x.v > b)) recs.push(m.n + ': ' + x.v + (m.u === 's' ? 's' : ' ' + m.u)); });
   HOLDK.forEach(([k, l]) => { const W = holds.filter(x => x.k === k); if (!W.length) return; const b = Math.max(...W.map(x => x.v)), prior = (S.profile.holds || []).filter(x => x.k === k && x.d < d0); if (prior.length && b > Math.max(...prior.map(x => x.v))) recs.push(l + ' hold: ' + b + 's'); });
   let streak = 0; const today = new Date();
-  for (let i = 0; i < 400; i++) { const d = new Date(today); d.setDate(d.getDate() - i); const p = posOfDate(d); if (!p) break; const lg = getLog(p.week, DAYKEYS[p.dayIdx]); const any = lg && Object.keys(lg.entries || {}).length; if (any) streak++; else if (i > 0 && p.dayIdx !== 6) break; }
+  for (let i = 0; i < 400; i++) { const d = new Date(today); d.setDate(d.getDate() - i); const p = posOfDate(d); if (!p) break; const lg = p.tv ? S.logs[(cycN() > 1 ? 'c' + cycN() + '-' : '') + 'tv-' + p.tv] : getLog(p.week, DAYKEYS[p.dayIdx]); const any = lg && Object.keys(lg.entries || {}).length; if (any) streak++; else if (i > 0 && p.dayIdx !== 6) break; }
   const q = (S.profile.quests || {})['c' + c + 'w' + w];
   return { w, c, days, sess, xtr, hold, recs, streak, quest: q === 'done' ? questOf(w)[0] : '', pst: PST_LBL[pstCur()], ph: phaseOf(w).name, d0, d6 };
 }
-function posOfDate(d){ const st = parseISO(S.profile.startDate), diff = Math.floor((parseISO(iso(d)) - st) / 864e5); if (diff < 0) return null; const week = Math.floor(diff / 7) + 1; return week > 12 ? null : { week, dayIdx: diff % 7 }; }
+function posOfDate(d){ const st = parseISO(S.profile.startDate), t = parseISO(iso(d)); let diff = Math.floor((t - st) / 864e5); if (diff < 0) return null; const z = pzOf(t); if (z.inP) return { tv: iso(t), week: 0, dayIdx: diff % 7 }; diff -= 7 * z.n; const week = Math.floor(diff / 7) + 1; return week > 12 ? null : { week, dayIdx: diff % 7 }; }
 function recapCard(w){
   const R = recapData(w), fm = s => parseISO(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const stat = (v, l, c) => `<div class="rc-s"><b class="num" style="color:${c}">${v}</b><span>${l}</span></div>`;
@@ -4761,12 +4903,13 @@ function renderWidget(){
   if (pos.before || pos.after) {
     h += `<div class="wg-t">${pos.before ? 'Starts in ' + pos.days + ' day' + (pos.days > 1 ? 's' : '') : 'Cycle complete'}</div><p class="wg-m">${pos.before ? 'Your next block begins on Monday.' : 'Open the app to start the next cycle or a focus block.'}</p>`;
   } else {
-    const w = pos.week, di = pos.dayIdx, dk = DAYKEYS[di], ph = phaseOf(w), sess = sessionOf(w, dk);
+    if (pos.tv) { V.tv = pos.tv; TV = tvCtx(pos.tv); }
+    const w = TV ? TV.w : pos.week, di = TV ? TV.di : pos.dayIdx, dk = DAYKEYS[di], ph = phaseOf(w), sess = sessionOf(w, dk);
     V.week = w; V.dayIdx = di; V.tab = 'today'; try { renderToday(); } catch (e) {}
     const lg = getLog(w, dk), Q = WMQ.slice(), done = Q.filter(x => wmDone(x, lg)).length, nx = Q.find(x => !wmDone(x, lg));
     const R = recapData(w), today = iso(new Date()), hold = (S.profile.holds || []).filter(x => x.d === today).reduce((a, x) => a + x.v, 0);
     const q = (S.profile.quests || {})['c' + cycN() + 'w' + w];
-    h += `<div class="wg-eb2">Week ${w} · ${esc(dateOf(w, di).toLocaleDateString(undefined, { weekday: 'long' }))}${isDeload(w) ? ' · Deload' : ''}</div>`;
+    h += `<div class="wg-eb2">${TV ? 'Travel' : 'Week ' + w} · ${esc(dateOf(w, di).toLocaleDateString(undefined, { weekday: 'long' }))}${isDeload(w) ? ' · Deload' : ''}</div>`;
     if (dk === 'D7' || !sess) h += `<div class="wg-t">Rest day</div><p class="wg-m">Recovery, mobility and this week's recap are in the app.</p>`;
     else {
       h += `<div class="wg-t">${esc(clean(sess.title || ph.name))}</div><div class="wg-m">${esc(ph.name)} · ≈ ${fmtDur(estSessionMin(w, dk))}</div>`;
@@ -4787,6 +4930,8 @@ function render(){
   const main = $('#main');
   const ae = document.activeElement, focusId = ae && ae.id; let selS = null, selE = null; try { if (ae && ae.tagName === 'INPUT') { selS = ae.selectionStart; selE = ae.selectionEnd; } } catch(e){}
   if (hidden(V.tab)) V.tab = 'today';
+  if (V.tv && !tvDay(V.tv)) V.tv = null;
+  TV = V.tab === 'today' && V.tv ? tvCtx(V.tv) : null; if (TV) { V.week = TV.w; V.dayIdx = TV.di; }
   main.innerHTML = V.tab === 'today' ? renderToday() : V.tab === 'progress' ? renderProgress() : V.tab === 'guide' ? renderGuide() : V.tab === 'supps' ? renderFuel() : V.tab === 'care' ? renderCare() : V.tab === 'breath' ? renderBreath() : V.tab === 'mind' ? renderMind() : renderSettings();
   try { wmRender(); } catch (e) {}
   if (hidden(V.tab)) V.tab = 'today';
@@ -4808,11 +4953,16 @@ document.addEventListener('click', ev => {
   const b = ev.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'hidesec') { S.profile.hide = Object.assign({}, S.profile.hide || {}, { [b.dataset.k]: b.dataset.v === '1' }); persist('profile'); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
-  if (a === 'tab') { V.tab = b.dataset.v; try { localStorage.setItem('ma2-tab', V.tab); } catch(e){} if (V.tab === 'today') { const p = todayPos(); V.week = p.week; V.dayIdx = p.dayIdx; } render(); window.scrollTo(0,0); }
+  if (a === 'tab') { V.tab = b.dataset.v; try { localStorage.setItem('ma2-tab', V.tab); } catch(e){} if (V.tab === 'today') { const p = todayPos(); V.week = p.week; V.dayIdx = p.dayIdx; V.tv = tvDay(iso(new Date())) ? iso(new Date()) : null; } render(); window.scrollTo(0,0); }
   else if (a === 'wk') { V.week = Math.min(12, Math.max(wMin(), V.week + (+b.dataset.d))); V.open = null; render(); }
   else if (a === 'day') { V.dayIdx = +b.dataset.i; V.open = null; render(); }
   else if (a === 'open') { V.open = V.open === b.dataset.c ? null : b.dataset.c; render(); }
   else if (a === 'gdall') { document.querySelectorAll('details.gd').forEach(d => d.open = b.dataset.v === '1'); }
+  else if (a === 'tv-exit') { V.tv = null; TV = null; const p = todayPos(); V.week = p.week; V.dayIdx = p.tv ? 0 : p.dayIdx; V.open = null; render(); window.scrollTo(0, 0); }
+  else if (a === 'tv-open') { const td = iso(new Date()), D = tvDays(); V.tv = tvDay(td) ? td : (D.find(x => x >= td) || D[0] || null); V.open = null; render(); window.scrollTo(0, 0); }
+  else if (a === 'tv-day') { V.tv = b.dataset.d; V.open = null; render(); }
+  else if (a === 'tv-clear') { S.profile.trip = null; V.tv = null; TV = null; persist('profile'); const p = todayPos(); V.week = p.week; V.dayIdx = p.dayIdx; render(); toast('Trip cleared'); }
+  else if (a === 'tv-t' || a === 'tv-g' || a === 'tv-r' || a === 'tv-eq') { const lg = ensureLog(V.week, DAYKEYS[V.dayIdx]), t = S.profile.trip || {}, v = b.dataset.v; if (a === 'tv-t') { lg.tvt = +v; t.min = +v; } if (a === 'tv-g') lg.tvg = v === '1'; if (a === 'tv-r') { lg.tvr = v; t.room = v; } if (a === 'tv-eq') { const o = tvOpt(lg), eq = o.eq.includes(v) ? o.eq.filter(x => x !== v) : o.eq.concat([v]); lg.tveq = eq; t.eq = eq; } V.open = null; saveSession(); persist('profile'); render(); }
   else if (a === 'bwmode') { const lg = ensureLog(V.week, DAYKEYS[V.dayIdx]); lg.bw = b.dataset.v === '1'; if (!lg.bw) delete lg.bw; V.open = null; saveSession(); render(); toast(b.dataset.v === '1' ? 'Bodyweight version' : 'Full gym version'); }
   else if (a === 'ot-area') { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); b.classList.toggle('on', on); }
   else if (a === 'ot-eff') { b.parentNode.querySelectorAll('[data-act=ot-eff]').forEach(x => x.classList.toggle('on', x === b)); }
@@ -4875,6 +5025,7 @@ document.addEventListener('change', ev => {
   const t = ev.target;
   if (t.dataset.act === 'res') { clearTimeout(resT); pruneEntry(t.dataset.c); saveSession(); const y = window.scrollY; render(); window.scrollTo(0, y); }
   if (t.dataset.act === 'pain') { const e = entry(t.dataset.c); e.pain = t.checked; e.t = Date.now(); pruneEntry(t.dataset.c); saveSession(); render(); }
+  if (/^s-tv-(from|to|pause|jet)$/.test(t.id)) { const T = S.profile.trip = Object.assign({ pause: true }, S.profile.trip || {}); if (t.id === 's-tv-from') { T.from = t.value; if (T.from && (!T.to || T.to < T.from)) T.to = T.from; } if (t.id === 's-tv-to') { T.to = t.value; if (T.to && (!T.from || T.from > T.to)) T.from = T.to; } if (t.id === 's-tv-pause') T.pause = t.checked; if (t.id === 's-tv-jet') T.jet = t.checked; persist('profile'); render(); toast('Trip saved'); }
   if (t.id === 's-start' && t.value) { S.profile.startDate = iso(mondayOf(parseISO(t.value))); persist('profile'); const p = todayPos(); V.week = p.week; V.dayIdx = p.dayIdx; render(); toast('Start date saved'); }
   if (t.id === 'imp-file' && t.files && t.files[0]) {
     const f = t.files[0];
