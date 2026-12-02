@@ -4775,7 +4775,7 @@ if (WIDGET) { window.addEventListener('storage', () => { clearTimeout(window.__w
 function render(){
   if (WIDGET) { renderWidget(); return; }
   const main = $('#main');
-  const focusId = document.activeElement && document.activeElement.id;
+  const ae = document.activeElement, focusId = ae && ae.id; let selS = null, selE = null; try { if (ae && ae.tagName === 'INPUT') { selS = ae.selectionStart; selE = ae.selectionEnd; } } catch(e){}
   if (hidden(V.tab)) V.tab = 'today';
   main.innerHTML = V.tab === 'today' ? renderToday() : V.tab === 'progress' ? renderProgress() : V.tab === 'guide' ? renderGuide() : V.tab === 'supps' ? renderFuel() : V.tab === 'care' ? renderCare() : V.tab === 'breath' ? renderBreath() : V.tab === 'mind' ? renderMind() : renderSettings();
   try { wmRender(); } catch (e) {}
@@ -4783,7 +4783,7 @@ function render(){
   const TB = [['today','Today'],['progress','Progress'],['care','Prehab'],['breath','Breath'],['mind','Mind'],['supps','Fuel'],['guide','Guide'],['settings','Settings']].filter(([k]) => !hidden(k));
   $('#tabs').style.gridTemplateColumns = `repeat(${TB.length},1fr)`;
   $('#tabs').innerHTML = TB.map(([k,l]) => `<button class="tab ${V.tab===k?'on':''}" data-act="tab" data-v="${k}" aria-current="${V.tab===k?'page':'false'}">${ICONS[k]}<span>${l}</span></button>`).join('');
-  if (focusId) { const el = document.getElementById(focusId); if (el && el.tagName === 'INPUT' && el.type === 'text') { el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch(e){} } }
+  if (focusId) { const el = document.getElementById(focusId); if (el && el.tagName === 'INPUT' && el.type === 'text') { el.focus(); const n = el.value.length; try { el.setSelectionRange(selS != null ? Math.min(selS, n) : n, selE != null ? Math.min(selE, n) : n); } catch(e){} } }
 }
 function entry(code){
   const dk = DAYKEYS[V.dayIdx]; const lg = ensureLog(V.week, dk);
@@ -4858,10 +4858,11 @@ document.addEventListener('click', ev => {
 let resT;
 document.addEventListener('input', ev => {
   const t = ev.target;
-  if (t.dataset.act === 'res') { const e = entry(t.dataset.c); e.res = t.value.slice(0, 80); e.t = Date.now(); clearTimeout(resT); resT = setTimeout(() => { pruneEntry(t.dataset.c); saveSession(); render(); }, 900); }
+  if (t.dataset.act === 'res') { const e = entry(t.dataset.c); e.res = t.value.slice(0, 80); e.t = Date.now(); clearTimeout(resT); resT = setTimeout(() => { saveSession(); }, 600); }
 });
 document.addEventListener('change', ev => {
   const t = ev.target;
+  if (t.dataset.act === 'res') { clearTimeout(resT); pruneEntry(t.dataset.c); saveSession(); const y = window.scrollY; render(); window.scrollTo(0, y); }
   if (t.dataset.act === 'pain') { const e = entry(t.dataset.c); e.pain = t.checked; e.t = Date.now(); pruneEntry(t.dataset.c); saveSession(); render(); }
   if (t.id === 's-start' && t.value) { S.profile.startDate = iso(mondayOf(parseISO(t.value))); persist('profile'); const p = todayPos(); V.week = p.week; V.dayIdx = p.dayIdx; render(); toast('Start date saved'); }
   if (t.id === 'imp-file' && t.files && t.files[0]) {
