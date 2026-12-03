@@ -1549,6 +1549,18 @@ function altApply(sess, week, dayKey){
   const pi = P.phases.indexOf(phaseOf(week)), L = skLvl(week, dayKey, c), st = L == null ? Math.min(4, pi + (cycContent() > 1 ? 2 : 0)) : L < 3 ? L : Math.min(4, 3 + (cycContent() > 1 ? 1 : 0)), a = ALTS[c][st];
   return Object.assign({}, sess, { rows: sess.rows.map(r => r[0] === sl[0] ? [r[0], a[0], r[2].map((d, i) => d && d !== '—' ? a[1][i] : d), a[2], a[3], ''] : r) });
 }
+// a skill slot skipped for pain stays visible, with the skills that are fine today
+function slotBad(week, dk, k){
+  const di = DAYKEYS.indexOf(dk), live = painLive(week, di); if (!live) return false;
+  const A = new Set(painOn()); if (V.ph && V.ph.adapt !== false) retOn(week, di).forEach(a => { if (retStage(week, di, a) === 1) A.add(a); });
+  const n = (k && ALTS[k] ? ALTS[k][0][0] + ' ' + SK_NAME[k] : 'flare b-twist').toLowerCase();
+  return [...A].some(a => PAINR[a] && PAINR[a].avoid.test(n));
+}
+function slotSkipCard(week, dk, code, why){
+  const sl = ALT_SLOTS[dk], c = altChoice(week, dk), nm = c ? SK_NAME[c] : sl[1].find(x => x[0] === '')[1].replace(/ \(later\)/, '');
+  const chips = sl[1].map(([k, l]) => { const bad = slotBad(week, dk, k); return `<button class="chip ${c === k ? 'on' : ''}" data-act="alt" data-v="${k}" aria-pressed="${c === k}">${esc(l)}${bad ? ' · not today' : ''}</button>`; }).join('');
+  return `<div class="banner info" style="margin:8px 0 10px"><div><b>${esc(nm)}: skipped today</b>${esc(why.replace(/: skipped$/, ''))}: it loads the area you ticked, so it moved to "Skipped today" at the bottom (you can still do it from there). Or train a skill that's fine today:<div class="tm-row" role="group" aria-label="Choose the skill for this slot" style="flex-wrap:wrap;margin-top:6px">${chips}</div></div></div>`;
+}
 function altChips(week, dayKey, code){
   const sl = ALT_SLOTS[dayKey]; if (!sl || sl[0] !== code) return '';
   const c = altChoice(week, dayKey);
@@ -1909,7 +1921,7 @@ function renderToday(){
   h += prehabBox(w, di, lg) + retBox(w, di, lg);
   const rowCard = (row, opt) => {
     const [code, nameRaw, wk, note, src] = row;
-    if (SP.skip.has(code) && !opt) return;
+    if (SP.skip.has(code) && !opt) { if (!TV && ALT_SLOTS[dk] && ALT_SLOTS[dk][0] === code && (SP.painWhy || {})[code]) h += slotSkipCard(w, dk, code, SP.painWhy[code]); return; }
     const name = clean(nameRaw);
     const planned = wk[(w-1)%4];
     const open = V.open === code;
