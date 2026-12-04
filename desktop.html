@@ -1353,9 +1353,10 @@ function retApply(week, dk, z){
 }
 function retBox(w, di, lg){
   if (!V.ph || V.ph.adapt === false || !painLive(w, di)) return '';
+  const RD = retDups(w, di).o;
   return retOn(w, di).map(a => {
-    const st = retStage(w, di, a), L = RET[a][1][st - 1], c = 'RB-' + a, dr = (lg && lg.entries && lg.entries[c] && lg.entries[c].dr) || [], done = L.filter((_, i) => dr.includes(i)).length;
-    return `<div class="ex prehab ${done === L.length ? 'logged' : ''}"><div class="ex-row nolbl" style="cursor:default"><span class="ex-name">${esc(retName(a))} return · week ${st} of 3<span class="tags"><span class="src c-MOB">Do first</span><span class="lvl">${done ? done + '/' : ''}${L.length} drills</span></span></span><span class="rx">8–10 min</span></div><div class="ex-body"><ul class="rt-list">${L.map((d, i) => `<li><button class="rt-item ${dr.includes(i) ? 'on' : ''}" data-act="rt" data-c="${c}" data-i="${i}" aria-pressed="${dr.includes(i)}"><span class="check ${dr.includes(i) ? 'on' : ''}" aria-hidden="true">${dr.includes(i) ? '✓' : ''}</span><span>${esc(d[0])} <span class="mut">· ${esc(d[1])}</span></span></button></li>`).join('')}</ul><div class="ex-note">Sharp pain, or worse the next morning: go back one week. If it hurts again, tick it under "Any pain?"; the plan restarts when you untick it.</div></div></div>`;
+    const st = retStage(w, di, a), L = RET[a][1][st - 1], c = 'RB-' + a, dr = (lg && lg.entries && lg.entries[c] && lg.entries[c].dr) || [], dup = RD[a] || [], nL = L.filter((_, i) => !dup[i]).length, done = L.filter((_, i) => !dup[i] && dr.includes(i)).length;
+    return `<div class="ex prehab ${done === nL ? 'logged' : ''}"><div class="ex-row nolbl" style="cursor:default"><span class="ex-name">${esc(retName(a))} return · week ${st} of 3<span class="tags"><span class="src c-MOB">Do first</span><span class="lvl">${done ? done + '/' : ''}${nL} drills</span></span></span><span class="rx">8–10 min</span></div><div class="ex-body"><ul class="rt-list">${L.map((d, i) => dup[i] ? `<li><span class="rt-item" style="opacity:.55;cursor:default"><span class="check" aria-hidden="true">·</span><span>${esc(d[0])} <span class="mut">· already in today's prehab</span></span></span></li>` : `<li><button class="rt-item ${dr.includes(i) ? 'on' : ''}" data-act="rt" data-c="${c}" data-i="${i}" aria-pressed="${dr.includes(i)}"><span class="check ${dr.includes(i) ? 'on' : ''}" aria-hidden="true">${dr.includes(i) ? '✓' : ''}</span><span>${esc(d[0])} <span class="mut">· ${esc(d[1])}</span></span></button></li>`).join('')}</ul><div class="ex-note">Sharp pain, or worse the next morning: go back one week. If it hurts again, tick it under "Any pain?"; the plan restarts when you untick it.</div></div></div>`;
   }).join('');
 }
 function retCard(w, di){
@@ -1410,10 +1411,31 @@ function benchCard(w){
   body += `<div style="margin-top:10px"><button class="btn" data-act="bench-save">Save results to Progress</button></div>`;
   return fold('bench-' + w, 'Phase check' + (B.saved ? ' ✓' : ''), body, B.saved ? 'saved' : '10 min', !B.saved);
 }
+/* ---------- no repeated drills: prehab / return / warm-up / session ---------- */
+const DK = [['tib', /tibialis/], ['calf', /calf raise/], ['wrist', /wrist circles|wrist routine|wrist rocks|forearm rocks|tendon glides|wrist prep/], ['fpulse', /finger pulse/], ['wcurl', /wrist curls?|wrist flexor|wrist flexion \/ extension|reverse (wrist )?curls/], ['hang', /passive hang|dead hang(?!, near max)|hang with feet/], ['scappu', /scap(ular)? push-ups?/], ['scappl', /scap(ular)? pull-ups?/], ['papart', /pull-aparts?/], ['ytw', /y-t-w|y-raises/], ['er', /external rotations?/], ['wslide', /wall slides?/], ['disloc', /dislocates?/], ['catcow', /cat-c(ow|amel)/], ['n90sw', /90\/90 (hip )?switch/], ['n90st', /90\/90 stretch|hips: 90\/90/], ['couch', /couch stretch/], ['gbridge', /glute bridge(?! march)/], ['splank', /^side plank/], ['birddog', /bird dog/], ['curlup', /curl-up/], ['wallsit', /wall sit|spanish squat/], ['bwalk', /backward walk/], ['tke', /terminal knee extension/], ['slbal', /single-leg balance/], ['ankcirc', /ankle circles/], ['ewalk', /easy walk/], ['chintuck', /chin tucks?/], ['neckiso', /neck isometrics/], ['clam', /clamshells?/], ['tneedle', /^thread the needle/]];
+function dkeys(t){ const s = String(t).toLowerCase(); return DK.filter(([, r]) => r.test(s)).map(([k]) => k); }
+function covered(t, K){ const k = dkeys(t); return k.length > 0 && k.every(x => K.has(x)); }
 function painPrehab(){
-  const sev = painSev(), out = [];
-  painOn().forEach(a => { const nm = (PH.areas.find(x => x[0] === a) || ['', a])[1]; (PH.ex[a] || []).slice(0, 3).forEach(e => out.push([e[0], (sev === 'mod' && e[2] && e[2] !== '—') ? e[2] : e[1], e[3] || '', nm])); });
+  const sev = painSev(), out = [], K = new Set();
+  painOn().forEach(a => { const nm = (PH.areas.find(x => x[0] === a) || ['', a])[1]; let n = 0;
+    const K0 = new Set(K);
+    for (const e of (PH.ex[a] || [])) { if (n >= 3) break; if (covered(e[0], K0)) continue; dkeys(e[0]).forEach(k => K.add(k)); out.push([e[0], (sev === 'mod' && e[2] && e[2] !== '—') ? e[2] : e[1], e[3] || '', nm]); n++; } });
   return out;
+}
+// keys of everything in today's "do first" boxes, and which return drills repeat one already listed
+function retDups(w, di){
+  const K = new Set(), o = {}, live = painLive(w, di);
+  if (live && painOn().length) painPrehab().forEach(x => dkeys(x[0]).forEach(k => K.add(k)));
+  if (live && V.ph && V.ph.adapt !== false) retOn(w, di).forEach(a => { const st = retStage(w, di, a); const K0 = new Set(K); o[a] = RET[a][1][st - 1].map(d => { const c = covered(d[0], K0); if (!c) dkeys(d[0]).forEach(k => K.add(k)); return c; }); });
+  return { K, o };
+}
+function dupApply(week, dk, z){
+  const di = DAYKEYS.indexOf(dk), K = retDups(week, di).K; if (!K.size) return z;
+  const sess = sessionOf(week, dk); if (!sess) return z;
+  z.painWhy = z.painWhy || {};
+  sess.rows.forEach(r => { if (!r[2].some(Boolean) || r[0] === 'R' || /^A\d?$/.test(r[0]) || (isSkillRow(r) && r[0] !== 'WP') || z.skip.has(r[0])) return;
+    if (covered(r[1], K)) { z.skip.add(r[0]); z.trim.delete(r[0]); z.painWhy[r[0]] = 'Already in your prehab or return drills: skipped'; } });
+  return z;
 }
 function prehabBox(w, di, lg){
   if (!painOn().length || !painLive(w, di)) return '';
@@ -1438,9 +1460,9 @@ function painCard(w, di, SP){
 function shortPlan(week, dayKey, lg){
   const z = { on: !!(lg && lg.short), skip: new Set(), trim: new Set(), fit: false };
   focusTrim(week, dayKey, z);
-  if (!z.on) return retApply(week, dayKey, painApply(week, dayKey, fitPlan(week, dayKey, lg, z)));
+  if (!z.on) return dupApply(week, dayKey, retApply(week, dayKey, painApply(week, dayKey, fitPlan(week, dayKey, lg, z))));
   const z0 = shortPlanRaw(week, dayKey, lg, z);
-  return retApply(week, dayKey, painApply(week, dayKey, z0));
+  return dupApply(week, dayKey, retApply(week, dayKey, painApply(week, dayKey, z0)));
 }
 function shortPlanRaw(week, dayKey, lg, z){
   const e = (SHORT['P' + (Math.min(2, Math.floor((week - 1) / 4)) + 1)] || {})[dayKey]; if (!e) return z;
@@ -1915,7 +1937,7 @@ function renderToday(){
   const relbl = t => String(t).replace(/(?<![\w-])([A-Z]\d)(?![\w-])/g, m => !(m in LBL) ? m : LBL[m] || (sess.rows.find(r => r[0] === m) ? clean(sess.rows.find(r => r[0] === m)[1]).split(/ [(:·]/)[0].toLowerCase() : m));
   WMQ = [];
   if (painOn().length && painLive(w, di)) { const L = painPrehab(); if (L.length) WMQ.push({ code: 'PHB', name: 'Prehab: ' + [...new Set(L.map(x => x[3]))].join(' + '), rx: L.length + ' drills · 5–8 min', note: 'For the pain you ticked. Do these first, slowly and pain-free.', lbl: '', tags: '<span class="src c-MOB">Do first</span>', items: L.map(d => [d[0], d[1], d[2]]) }); }
-  if (V.ph && V.ph.adapt !== false && painLive(w, di)) retOn(w, di).forEach(a => { const st = retStage(w, di, a); WMQ.push({ code: 'RB-' + a, name: retName(a) + ' return · week ' + st + ' of 3', rx: '4 drills · 8–10 min', note: RET_STEP[st - 1], lbl: '', tags: '<span class="src c-MOB">Do first</span>', items: RET[a][1][st - 1].map(d => [d[0], d[1], '']) }); });
+  if (V.ph && V.ph.adapt !== false && painLive(w, di)) { const RD = retDups(w, di).o; retOn(w, di).forEach(a => { const st = retStage(w, di, a), dup = RD[a] || []; WMQ.push({ code: 'RB-' + a, name: retName(a) + ' return · week ' + st + ' of 3', rx: (4 - dup.filter(Boolean).length) + ' drills · 8–10 min', note: RET_STEP[st - 1], lbl: '', tags: '<span class="src c-MOB">Do first</span>', items: RET[a][1][st - 1].map((d, i) => [d[0], d[1], '', !!dup[i]]) }); }); }
   h += `<button class="btn wm-start" data-act="wm-open"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>Workout mode</button>` + swCard(w, dk);
   h += '<div class="list">';
   h += prehabBox(w, di, lg) + retBox(w, di, lg);
@@ -1927,10 +1949,13 @@ function renderToday(){
     const open = V.open === code;
     if (!wk.some(Boolean)) {
       const isLower = /lower/i.test(name);
-      const prep = sess.bw ? (isLower ? P.bw.prepL : P.bw.prepU) : (isLower ? P.prepL : P.prepU);
+      const prep0 = sess.bw ? (isLower ? P.bw.prepL : P.bw.prepU) : (isLower ? P.prepL : P.prepU);
+      const DUPK = new Set(retDups(w, di).K), DUPW = {};
+      sess.rows.forEach(r => { if (r[0] !== code && r[2].some(Boolean) && r[0] !== 'R' && !SP.skip.has(r[0])) dkeys(r[1]).forEach(k => { DUPK.add(k); DUPW[k] = DUPW[k] || clean(r[1]).split(/ [(:·]/)[0]; }); });
+      const prepOut = prep0.filter(p => covered(p[1], DUPK)), prep = prep0.filter(p => !covered(p[1], DUPK));
       const idx = isDeload(w) ? 3 : 0;
       h += `<div class="ex"><button class="ex-row${code in LBL && !LBL[code] ? ' nolbl' : ''}" data-act="open" data-c="${code}" aria-expanded="${open}">${code in LBL && !LBL[code] ? '' : `<span class="code">${esc(code in LBL ? LBL[code] : code)}</span>`}<span class="ex-name">${esc(isLower?'Lower prep':(/prep/i.test(name)?'Upper prep':name))}<div class="tags"><span class="rated">${prep.length} drills · ${isLower ? "24–27" : "25–28"} min</span></div></span><span class="rx">${open?'−':'+'}</span></button>`;
-      if (open) h += `<div class="ex-body"><ul class="prep-list">${prep.filter(p => !(/^Chest-to-wall handstand/.test(p[1]) && sess.rows.some(r => r[0] !== code && /chest-to-wall handstand/i.test(r[1])))).map(p => `<li><span>${esc(p[1])}</span><span>${esc(p[2][idx])}</span></li>`).join('')}</ul>${note?`<div class="ex-note">${esc(relbl(note))}</div>`:''}</div>`;
+      if (open) h += `<div class="ex-body"><ul class="prep-list">${prep.filter(p => !(/^Chest-to-wall handstand/.test(p[1]) && sess.rows.some(r => r[0] !== code && /chest-to-wall handstand/i.test(r[1])))).map(p => `<li><span>${esc(p[1])}</span><span>${esc(p[2][idx])}</span></li>`).join('')}</ul>${prepOut.length ? `<div class="ex-note">Left out of the warm-up so you don't do them twice today: ${esc(prepOut.map(p => p[1] + ' (' + (dkeys(p[1]).map(k => DUPW[k]).filter(Boolean)[0] ? 'in ' + dkeys(p[1]).map(k => DUPW[k]).filter(Boolean)[0] : 'in your do-first drills') + ')').join(' · '))}.</div>` : ''}${note?`<div class="ex-note">${esc(relbl(note))}</div>`:''}</div>`;
       h += '</div>';
       return;
     }
@@ -4187,7 +4212,7 @@ function swStop(){
 /* ---------- workout mode ---------- */
 function wmSets(rx){ const m = String(rx).match(/(\d+)\s*(?:rounds?|sets?)/i) || String(rx).match(/^(\d+)\s*×/); return m ? Math.min(10, +m[1]) : 1; }
 function wmRest(rx, note){ const t = timerSpec(rx, note); if (t && t.rest) return t.rest; const m = String(note).match(/Rest (\d+)\s*s/i) || String(note).match(/Rest (\d+)\s*min/i); return m ? (/min/i.test(m[0]) ? +m[1] * 60 : +m[1]) : 90; }
-function wmDone(x, lg){ const y = lg && lg.entries[x.code]; if (!y) return false; return x.items ? (y.dr || []).length >= x.items.length : !!(y.r || (y.sd || 0) >= wmSets(x.rx)); }
+function wmDone(x, lg){ const y = lg && lg.entries[x.code]; if (!y) return false; return x.items ? x.items.every((d, j) => d[3] || (y.dr || []).includes(j)) : !!(y.r || (y.sd || 0) >= wmSets(x.rx)); }
 function wmResting(){ return !!(TM && TM.kind === 'rest' && V.wm); }
 function wmRestBlock(q, sd, n){
   const items = [], rd = V.wm.rd || [];
@@ -4214,7 +4239,7 @@ function wmRender(){
   o.innerHTML = `<div class="wm-in"><div class="wm-top"><button class="icon-btn" data-act="wm-close" aria-label="Close workout mode">✕</button><div style="text-align:center"><div class="eyebrow">Week ${V.week} · ${d.toLocaleDateString(undefined, { weekday: 'long' })}</div><div class="mut num" style="font-size:13px">Exercise ${i + 1} of ${Q.length}</div></div><span style="width:44px"></span></div>
     <div class="wm-bars">${bars}</div>
     <div class="wm-card"><div style="display:flex;gap:8px;align-items:center">${q.lbl ? `<span class="code">${esc(q.lbl)}</span>` : ''}${q.tags}</div><h2 class="wm-name">${esc(q.name)}</h2><div class="num wm-rx">${esc(q.rx)}</div>${q.note ? `<p class="wm-note">${esc(q.note)}</p>` : ''}${q.cue ? `<div class="cue"><span class="cue-l">Cue</span><span class="cue-t">“${esc(q.cue)}”</span></div>` : ''}${q.sh ? `<div class="rs-strip"><span class="rs-ic" aria-hidden="true">⇄</span><span><b>Random order:</b> ${q.sh.map((a, i) => 'set ' + (i + 1) + ': ' + a.map(esc).join(' → ')).join(' · ')}</span></div>` : ''}${q.dl ? `<div class="rs-strip"><span class="rs-ic" aria-hidden="true">≋</span><span><b>Vary each set:</b> ${q.dl.map((v, i) => 'set ' + (i + 1) + ' ' + esc(v)).join(' · ')}</span></div>` : ''}
-      ${q.items ? `<div class="wm-rl" style="margin-top:6px">${q.items.map((d, j) => { const on = (e.dr || []).includes(j); return `<button class="wm-ri ${on ? 'on' : ''}" data-act="rt" data-c="${q.code}" data-i="${j}" aria-pressed="${on}"><span class="check ${on ? 'on' : ''}" aria-hidden="true">${on ? '✓' : ''}</span><span><b>${esc(d[0])}</b> <span class="mut">· ${esc(d[1])}</span>${d[2] ? `<br><span class="mut" style="font-size:12.5px">${esc(d[2])}</span>` : ''}</span></button>`; }).join('')}</div>` : `      <div class="wm-sets" role="group" aria-label="Sets">${Array.from({ length: n }, (_, j) => `<button class="wm-set ${j < sd ? 'ok' : j === sd ? 'cur' : ''}" data-act="wm-set" data-n="${j + 1}" aria-label="Set ${j + 1}${j < sd ? ', done' : ''}">${j + 1}</button>`).join('')}</div>`}
+      ${q.items ? `<div class="wm-rl" style="margin-top:6px">${q.items.map((d, j) => { if (d[3]) return `<div class="wm-ri" style="opacity:.55"><span class="check" aria-hidden="true">·</span><span>${esc(d[0])} <span class="mut">· already in today's prehab</span></span></div>`; const on = (e.dr || []).includes(j); return `<button class="wm-ri ${on ? 'on' : ''}" data-act="rt" data-c="${q.code}" data-i="${j}" aria-pressed="${on}"><span class="check ${on ? 'on' : ''}" aria-hidden="true">${on ? '✓' : ''}</span><span><b>${esc(d[0])}</b> <span class="mut">· ${esc(d[1])}</span>${d[2] ? `<br><span class="mut" style="font-size:12.5px">${esc(d[2])}</span>` : ''}</span></button>`; }).join('')}</div>` : `      <div class="wm-sets" role="group" aria-label="Sets">${Array.from({ length: n }, (_, j) => `<button class="wm-set ${j < sd ? 'ok' : j === sd ? 'cur' : ''}" data-act="wm-set" data-n="${j + 1}" aria-label="Set ${j + 1}${j < sd ? ', done' : ''}">${j + 1}</button>`).join('')}</div>`}
 </div>
     ${q.items ? '' : wmRestBlock(q, sd, n)}
     <div class="wm-rate" ${q.items ? 'style="display:none"' : ''}>${RATINGS.slice(0, 3).map(([k, l]) => `<button class="chip ${e.r === k ? 'on' : ''}" data-act="rate" data-c="${q.code}" data-v="${k}">${l}</button>`).join('')}</div>
