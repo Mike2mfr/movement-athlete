@@ -581,7 +581,7 @@ function todayPos(){
   const start = parseISO(S.profile.startDate), now = new Date();
   const t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const z = pzOf(t), diff = Math.round((t - start)/86400000) - 7 * z.n;
-  if (z.inP && diff >= 0) return { week: Math.min(12, Math.floor(diff/7)+1), dayIdx: diff%7, tv: iso(t) };
+  if (z.inP && diff >= 0) return z.inR ? { week: Math.min(12, Math.floor(diff/7)+1), dayIdx: diff%7, rest: iso(t) } : { week: Math.min(12, Math.floor(diff/7)+1), dayIdx: diff%7, tv: iso(t) };
   const off = (S.profile.focus && S.profile.focus.cyc === +(S.profile.cycle || 1)) ? 56 : 0;
   if (diff < off) return {week: off ? 9 : 1, dayIdx:0, before:true, days: off - diff};
   const week = Math.floor(diff/7)+1;
@@ -1747,23 +1747,26 @@ const TRV_EQ = [['bar', 'Pull-up bar'], ['db', 'Dumbbells'], ['cable', 'Cables']
 const TRV_PACK = 'resistance band + a door anchor, juggling balls, a towel; wobble blocks if your bag has room';
 let TV = null, PZC = { k: '', v: [] };
 function trip(){ const t = S.profile.trip; return t && t.from && t.to && t.from <= t.to ? t : null; }
+// full rest weeks: the program pauses and picks up at the same week afterwards (7–13 Dec 2026: travel week, no training)
+const REST_FIXED = ['2026-12-07'];
+function restList(){ return [...new Set(REST_FIXED.concat(S.profile.restWeeks || []))].filter(m => m >= S.profile.startDate).sort(); }
 function pausedMons(){
-  const t = trip(), k = t ? [t.from, t.to, t.pause, S.profile.startDate].join() : '';
+  const t = trip(), R = restList(), k = (t ? [t.from, t.to, t.pause].join() : '') + '|' + S.profile.startDate + '|' + R.join();
   if (PZC.k === k) return PZC.v;
-  const out = [];
+  const out = R.slice();
   if (t && t.pause !== false) for (let m = mondayOf(parseISO(t.from)); iso(m) <= t.to; m.setDate(m.getDate() + 7)) {
     let n = 0; for (let i = 0; i < 7; i++) { const d = new Date(m); d.setDate(d.getDate() + i); const s = iso(d); if (s >= t.from && s <= t.to) n++; }
-    if (n >= 4 && iso(m) >= S.profile.startDate) out.push(iso(m));
+    if (n >= 4 && iso(m) >= S.profile.startDate && !out.includes(iso(m))) out.push(iso(m));
   }
-  PZC = { k, v: out }; return out;
+  out.sort(); PZC = { k, v: out }; return out;
 }
-function pzOf(d){ const m = iso(mondayOf(d)), P = pausedMons(); return { n: P.filter(p => p < m).length, inP: P.includes(m) }; }
-function tvDay(ds){ const t = trip(); return !!t && ((ds >= t.from && ds <= t.to) || pzOf(parseISO(ds)).inP); }
+function pzOf(d){ const m = iso(mondayOf(d)), P = pausedMons(); return { n: P.filter(p => p < m).length, inP: P.includes(m), inR: restList().includes(m) }; }
+function tvDay(ds){ const t = trip(), z = pzOf(parseISO(ds)); return !!t && !z.inR && ((ds >= t.from && ds <= t.to) || z.inP); }
 function tvDays(){ const t = trip(); if (!t) return []; const P = pausedMons(), a = P.length ? iso(parseISO(P[0])) < t.from ? P[0] : t.from : t.from; let b = t.to; if (P.length) { const e = parseISO(P[P.length - 1]); e.setDate(e.getDate() + 6); if (iso(e) > b) b = iso(e); } const out = []; for (let d = parseISO(a); iso(d) <= b && out.length < 31; d.setDate(d.getDate() + 1)) out.push(iso(d)); return out; }
 function tvCtx(ds){
   const d = parseISO(ds), di = (d.getDay() + 6) % 7, p = posOfDate(d);
   let w;
-  if (p && !p.tv) w = p.week;
+  if (p && !p.tv && !p.rest) w = p.week;
   else { const raw = Math.floor((d - parseISO(S.profile.startDate)) / 864e5) - 7 * pzOf(d).n; w = Math.max(1, Math.min(12, Math.floor(raw / 7))); }
   return { w, di, dk: DAYKEYS[di], ds };
 }
@@ -1783,6 +1786,14 @@ function tvSession(){
 }
 function tvHead(){
   const t = trip(), today = iso(new Date()), f = s => parseISO(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  if (V.tvFree || !t || !tvDay(V.tv)) {
+    const m = mondayOf(parseISO(V.tv)), D = Array.from({ length: 7 }, (_, i) => { const d = new Date(m); d.setDate(d.getDate() + i); return iso(d); });
+    let h = `<div class="top"><div class="wk-title"><small>Travel · no gym needed · doesn't change the program</small>Travel workouts</div><div class="wk-nav"><button class="btn ghost" data-act="trn-open">In transit</button><button class="btn ghost" data-act="tv-exit">Program</button></div></div>`;
+    h += `<div class="days" role="tablist">` + D.map(s => { const d = parseISO(s), i = (d.getDay() + 6) % 7, lg = S.logs[(cycN() > 1 ? 'c' + cycN() + '-' : '') + 'tv-' + s], n = lg ? Object.keys(lg.entries || {}).filter(k => /^T[A-Z]$/.test(k)).length : 0;
+      return `<button class="day ${s === V.tv ? 'sel' : ''} ${s === today ? 'today' : ''}" data-act="tv-day" data-d="${s}" role="tab" aria-selected="${s === V.tv}">${n ? '<em class="dot"></em>' : ''}<b>${DAYSHORT[i]}</b><span>${d.getDate()}/${d.getMonth() + 1}</span></button>`; }).join('') + '</div>';
+    h += `<div class="mut" style="font-size:12.5px;margin:0 0 10px">Hotel-room or hotel-gym sessions, 20 to 60 min, following the same weekly focus as your program. Use them any day you travel; they don't change your levels or the program weeks. For a longer trip with dates, use Settings → Travel mode.</div>`;
+    return h;
+  }
   const P = pausedMons(), D = tvDays();
   let h = `<div class="top"><div class="wk-title"><small>Travel · ${esc(f(t.from))} – ${esc(f(t.to))}${P.length ? ' · program paused' : ''}</small>Hotel sessions</div><div class="wk-nav"><button class="btn ghost" data-act="trn-open">In transit</button><button class="btn ghost" data-act="tv-exit">Program</button></div></div>`;
   h += `<div class="days" role="tablist" style="${D.length > 7 ? 'grid-template-columns:repeat(7,1fr);row-gap:6px' : ''}">` + D.map(s => { const d = parseISO(s), i = (d.getDay() + 6) % 7, lg = S.logs[(cycN() > 1 ? 'c' + cycN() + '-' : '') + 'tv-' + s], n = lg ? Object.keys(lg.entries || {}).filter(k => /^T[A-Z]$/.test(k)).length : 0;
@@ -1803,6 +1814,15 @@ function tvControls(sess, lg){
   h += `<div class="banner info" style="margin:0 0 12px"><div><b>${o.gym ? 'Hotel gym version' : 'Hotel room · quiet'}</b>${o.gym ? 'The room session with gym upgrades for what you ticked. Jumps are back in on the gym floor.' : 'No jumps or hard landings, for the room below. Kit: the band, a towel, the bed, a chair, your suitcase or backpack, water bottles.'}${safe.length ? '<br>' + safe.map(esc).join('<br>') : ''}<br><span class="mut">Packing list: ${esc(TRV_PACK)}.</span></div></div>`;
   if (fly) h += `<div class="banner warn" style="margin:0 0 12px"><div><b>Flight day</b>The in-transit routines come first today. The hotel session below is optional: do it only if you land early and feel fresh.</div></div>`;
   h += trnCard(fly);
+  return h;
+}
+function restPage(){
+  const R = restList(), m = R.find(x => x <= V.rest && iso(new Date(parseISO(x).getTime() + 6 * 864e5)) >= V.rest) || iso(mondayOf(parseISO(V.rest))), e = parseISO(m); e.setDate(e.getDate() + 6);
+  const nx = new Date(e); nx.setDate(nx.getDate() + 1); const z = posOfDate(nx), f = d => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  let h = `<div class="top"><div class="wk-title"><small>Rest week · ${esc(f(parseISO(m)))} – ${esc(f(e))}</small>Full rest</div><div class="wk-nav"><button class="btn ghost" data-act="tv-free">Travel workouts</button></div></div>`;
+  h += `<div class="rest-card"><div class="eyebrow">Program paused</div><h2>This week is a full rest week</h2><p class="mut">No training is planned and nothing is missed: the program picks up${z && !z.tv && !z.rest ? ` with <b>week ${z.week}</b> on <b>${esc(nx.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }))}</b>` : ' next week'}, exactly where you left off. A week off after a hard block usually brings you back fresher and stronger.</p>
+  <p class="mut" style="margin-top:10px"><b>Optional, if you feel like moving:</b> daily walks, 10 min of easy mobility, a few easy handstand holds or juggling. Sleep and protein matter most this week.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" data-act="tv-free">Travel workouts</button><button class="btn ghost" data-act="trn-open">In transit: plane + airport</button>${z && z.week ? `<button class="btn ghost" data-act="rest-prev" data-w="${z.week}">Preview week ${z.week}</button>` : ''}</div></div>`;
   return h;
 }
 function tvBanner(){
@@ -2007,7 +2027,7 @@ function fatigueFlag(){
 
 /* ---------- view state ---------- */
 const pos0 = todayPos();
-let V = { tab:'today', week: pos0.week, dayIdx: pos0.dayIdx, tv: pos0.tv || (tvDay(iso(new Date())) ? iso(new Date()) : null), open: null, confirmReset:false, sDate: iso(new Date()), sEdit: null, sDel: null };
+let V = { tab:'today', week: pos0.week, dayIdx: pos0.dayIdx, tv: pos0.tv || (tvDay(iso(new Date())) ? iso(new Date()) : null), rest: pos0.rest || null, open: null, confirmReset:false, sDate: iso(new Date()), sEdit: null, sDel: null };
 try { const t = localStorage.getItem('ma2-tab'); if (t) V.tab = t; } catch(e){}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -2038,10 +2058,11 @@ function renderToday(){
   const ph = phaseOf(w);
   let h = '';
   if (V.trn) return trnPage();
+  if (!TV && V.rest) return restPage();
   h += apkWelcome();
   if (TV) h += tvHead(); else {
   h += `<div class="top"><div class="wk-title"><small>${focusOn() ? 'Focus block' : 'Cycle ' + cycN()} · ${esc(ph.name)} · ${esc(ph.title)}</small>Week ${w}</div>
-    <div class="wk-nav"><button class="icon-btn" data-act="wk" data-d="-1" aria-label="Previous week" ${w<=wMin()?'disabled':''}>‹</button><button class="icon-btn" data-act="wk" data-d="1" aria-label="Next week" ${w>=12?'disabled':''}>›</button></div></div>`;
+    <div class="wk-nav"><button class="btn ghost" data-act="tv-free" title="Hotel-room workouts for travel days">Travel</button><button class="icon-btn" data-act="wk" data-d="-1" aria-label="Previous week" ${w<=wMin()?'disabled':''}>‹</button><button class="icon-btn" data-act="wk" data-d="1" aria-label="Next week" ${w>=12?'disabled':''}>›</button></div></div>`;
   h += '<div class="weeks" aria-hidden="true">' + Array.from({length:12}, (_,i) => i + 1 < wMin() ? '' : `<i class="${i+1===w?'cur':(i+1<pos.week?'done':'')} ${isDeload(i+1)||i===11?'dl':''}"></i>`).join('') + '</div>';
   h += '<div class="days" role="tablist">' + DAYKEYS.map((k,i) => {
     const lg = getLog(w, k), sess = sessionOf(w, k);
@@ -2363,7 +2384,7 @@ function renderGuide(){
 function renderSettings(){
   let h = `<div class="section-title">Settings</div>` + syncCard() + `<div class="card"><h3>Sections</h3><p class="mut" style="font-size:13px;margin:0 0 8px">Hide the sections you don't use. Their tab and their cards on Today disappear; your saved data stays and comes back when you show them again. The pain selector on Today keeps adapting your sessions even with Prehab hidden.</p>${HIDEABLE.map(([k, l]) => `<div class="set-row"><span><b style="font-size:14px">${l}</b></span><div style="display:flex;gap:6px"><button class="chip ${hidden(k) ? '' : 'on'}" data-act="hidesec" data-k="${k}" data-v="0" aria-pressed="${!hidden(k)}">Show</button><button class="chip ${hidden(k) ? 'on' : ''}" data-act="hidesec" data-k="${k}" data-v="1" aria-pressed="${hidden(k)}">Hide</button></div></div>`).join('')}</div><div class="card">`;
   h += `<div class="set-row"><label for="s-start">Program start (a Monday)<span class="hint">Today's session is worked out from this date</span></label><input type="date" id="s-start" value="${esc(S.profile.startDate)}"></div>`;
-  { const t = S.profile.trip || {}; h += `<div class="set-row"><span><b style="font-size:14px">Travel mode</b><span class="hint">Hotel-room sessions for these dates: quiet, small space, 20, 40 or 60 min, with hotel-gym upgrades</span></span></div><div class="set-row"><label for="s-tv-from">Travel from</label><input type="date" id="s-tv-from" value="${esc(t.from || '')}"></div><div class="set-row"><label for="s-tv-to">Travel to</label><input type="date" id="s-tv-to" value="${esc(t.to || '')}"></div><div class="set-row"><label for="s-tv-pause">Pause the program<span class="hint">A week with 4+ travel days doesn't count: the program picks up at the same week when you're back</span></label><input type="checkbox" id="s-tv-pause" ${t.pause !== false ? 'checked' : ''}></div><div class="set-row"><label for="s-tv-jet">Lighter first 2 days<span class="hint">For jet lag: sets halved unless you pick Good or OK readiness</span></label><input type="checkbox" id="s-tv-jet" ${t.jet ? 'checked' : ''}></div><div class="set-row"><span>Plane and airport routines<span class="hint">Seated drills, aisle stretches, airport waits, arrival reset, jet lag helpers</span></span><button class="btn ghost" data-act="trn-open">Open</button></div>${t.from ? '<div class="set-row"><span></span><button class="btn ghost" data-act="tv-clear">Clear the trip</button></div>' : ''}`; }
+  { const t = S.profile.trip || {}; h += `<div class="set-row"><span><b style="font-size:14px">Travel mode</b><span class="hint">Hotel-room sessions for these dates: quiet, small space, 20, 40 or 60 min, with hotel-gym upgrades</span></span></div><div class="set-row"><label for="s-tv-from">Travel from</label><input type="date" id="s-tv-from" value="${esc(t.from || '')}"></div><div class="set-row"><label for="s-tv-to">Travel to</label><input type="date" id="s-tv-to" value="${esc(t.to || '')}"></div><div class="set-row"><label for="s-tv-pause">Pause the program<span class="hint">A week with 4+ travel days doesn't count: the program picks up at the same week when you're back</span></label><input type="checkbox" id="s-tv-pause" ${t.pause !== false ? 'checked' : ''}></div><div class="set-row"><label for="s-tv-jet">Lighter first 2 days<span class="hint">For jet lag: sets halved unless you pick Good or OK readiness</span></label><input type="checkbox" id="s-tv-jet" ${t.jet ? 'checked' : ''}></div><div class="set-row"><span>Travel workouts<span class="hint">Hotel-room or hotel-gym sessions for any day you travel, no dates needed</span></span><button class="btn ghost" data-act="tv-free">Open</button></div><div class="set-row"><span>Plane and airport routines<span class="hint">Seated drills, aisle stretches, airport waits, arrival reset, jet lag helpers</span></span><button class="btn ghost" data-act="trn-open">Open</button></div>${t.from ? '<div class="set-row"><span></span><button class="btn ghost" data-act="tv-clear">Clear the trip</button></div>' : ''}`; }
   h += `<div class="set-row"><span><b style="font-size:14px">Training cycle ${cycN()}</b><span class="hint">Started ${esc(S.profile.startDate)}${(S.profile.cycles || []).length ? ' · ' + S.profile.cycles.length + ' finished' : ''}. A new 12-week cycle builds on your results.</span></span><button class="btn ghost" data-act="cyc-review">Start next cycle…</button></div>`;
   h += `<div class="set-row"><label for="s-bw">Bodyweight (kg)<span class="hint">Lower-body standards are % of bodyweight</span></label><input type="number" id="s-bw" step="0.5" inputmode="decimal" value="${esc(S.profile.bw)}" style="width:90px"></div>`;
   h += `<div class="set-row"><label for="s-rm">Weighted pull-up 1RM, added kg<span class="hint">Leave empty to estimate from your 3-rep benchmark (now ${oneRM().v}kg). Used for the % loads</span></label><input type="number" id="s-rm" step="0.5" inputmode="decimal" value="${esc(S.profile.rm||'')}" placeholder="${oneRM().v}" style="width:90px"></div>`;
@@ -4220,7 +4241,7 @@ function wbPart(w, dk, lg, part){
 function miniDeload(w, di){
   if (isDeload(w) || w === 12 || typeof posOfDate !== 'function') return false;
   const prev = [], d0 = dateOf(w, di);
-  for (let k = 1; k <= 14 && prev.length < 5; k++) { const d = new Date(d0); d.setDate(d.getDate() - k); const p = posOfDate(d); if (!p) break; if (p.tv || p.dayIdx === 6) continue; const lg = getLog(p.week, DAYKEYS[p.dayIdx]); prev.push(lg ? lg.readiness : null); }
+  for (let k = 1; k <= 14 && prev.length < 5; k++) { const d = new Date(d0); d.setDate(d.getDate() - k); const p = posOfDate(d); if (!p) break; if (p.tv || p.rest || p.dayIdx === 6) continue; const lg = getLog(p.week, DAYKEYS[p.dayIdx]); prev.push(lg ? lg.readiness : null); }
   for (let k = 0; k <= 2; k++) if (prev[k] === 'low' && prev[k + 1] === 'low' && prev[k + 2] === 'low') return true;
   return false;
 }
@@ -4426,11 +4447,11 @@ function recapData(w){
   S.metrics.entries.filter(x => inW(x.d)).forEach(x => { const m = METRICS.find(y => y.k === x.k); if (!m || m.flat) return; const b = mBest(x.k, x.t || 1); if (b != null && (m.lower ? +x.v < b : +x.v > b)) recs.push(m.n + ': ' + x.v + (m.u === 's' ? 's' : ' ' + m.u)); });
   HOLDK.forEach(([k, l]) => { const W = holds.filter(x => x.k === k); if (!W.length) return; const b = Math.max(...W.map(x => x.v)), prior = (S.profile.holds || []).filter(x => x.k === k && x.d < d0); if (prior.length && b > Math.max(...prior.map(x => x.v))) recs.push(l + ' hold: ' + b + 's'); });
   let streak = 0; const today = new Date();
-  for (let i = 0; i < 400; i++) { const d = new Date(today); d.setDate(d.getDate() - i); const p = posOfDate(d); if (!p) break; const lg = p.tv ? S.logs[(cycN() > 1 ? 'c' + cycN() + '-' : '') + 'tv-' + p.tv] : getLog(p.week, DAYKEYS[p.dayIdx]); const any = lg && Object.keys(lg.entries || {}).length; if (any) streak++; else if (i > 0 && p.dayIdx !== 6) break; }
+  for (let i = 0; i < 400; i++) { const d = new Date(today); d.setDate(d.getDate() - i); const p = posOfDate(d); if (!p) break; if (p.rest) continue; const lg = p.tv ? S.logs[(cycN() > 1 ? 'c' + cycN() + '-' : '') + 'tv-' + p.tv] : getLog(p.week, DAYKEYS[p.dayIdx]); const any = lg && Object.keys(lg.entries || {}).length; if (any) streak++; else if (i > 0 && p.dayIdx !== 6) break; }
   const q = (S.profile.quests || {})['c' + c + 'w' + w];
   return { w, c, days, sess, xtr, hold, recs, streak, quest: q === 'done' ? questOf(w)[0] : '', pst: PST_LBL[pstCur()], ph: phaseOf(w).name, d0, d6 };
 }
-function posOfDate(d){ const st = parseISO(S.profile.startDate), t = parseISO(iso(d)); let diff = Math.floor((t - st) / 864e5); if (diff < 0) return null; const z = pzOf(t); if (z.inP) return { tv: iso(t), week: 0, dayIdx: diff % 7 }; diff -= 7 * z.n; const week = Math.floor(diff / 7) + 1; return week > 12 ? null : { week, dayIdx: diff % 7 }; }
+function posOfDate(d){ const st = parseISO(S.profile.startDate), t = parseISO(iso(d)); let diff = Math.floor((t - st) / 864e5); if (diff < 0) return null; const z = pzOf(t); if (z.inP) return z.inR ? { rest: iso(t), week: 0, dayIdx: diff % 7 } : { tv: iso(t), week: 0, dayIdx: diff % 7 }; diff -= 7 * z.n; const week = Math.floor(diff / 7) + 1; return week > 12 ? null : { week, dayIdx: diff % 7 }; }
 function recapCard(w){
   const R = recapData(w), fm = s => parseISO(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const stat = (v, l, c) => `<div class="rc-s"><b class="num" style="color:${c}">${v}</b><span>${l}</span></div>`;
@@ -5194,6 +5215,8 @@ function renderWidget(){
   let h = `<div class="wg-bar"><span class="wg-eb">Project Mastery</span><span class="wg-grip" aria-hidden="true">⋮⋮</span></div>`;
   if (pos.before || pos.after) {
     h += `<div class="wg-t">${pos.before ? 'Starts in ' + pos.days + ' day' + (pos.days > 1 ? 's' : '') : 'Cycle complete'}</div><p class="wg-m">${pos.before ? 'Your next block begins on Monday.' : 'Open the app to start the next cycle or a focus block.'}</p>`;
+  } else if (pos.rest) {
+    h += `<div class="wg-t">Rest week</div><p class="wg-m">No training this week. The program picks up next Monday where you left off.</p>`;
   } else {
     if (pos.tv) { V.tv = pos.tv; TV = tvCtx(pos.tv); }
     const w = TV ? TV.w : pos.week, di = TV ? TV.di : pos.dayIdx, dk = DAYKEYS[di], ph = phaseOf(w), sess = sessionOf(w, dk);
@@ -5222,7 +5245,8 @@ function render(){
   const main = $('#main');
   const ae = document.activeElement, focusId = ae && ae.id; let selS = null, selE = null; try { if (ae && ae.tagName === 'INPUT') { selS = ae.selectionStart; selE = ae.selectionEnd; } } catch(e){}
   if (hidden(V.tab)) V.tab = 'today';
-  if (V.tv && !tvDay(V.tv)) V.tv = null;
+  if (S.profile.trip && S.profile.trip.to && S.profile.trip.to <= '2026-12-13' && S.profile.trip.from >= '2026-12-01') { S.profile.trip = null; PZC.k = '?'; persist('profile'); }
+  if (V.tv && !tvDay(V.tv) && !V.tvFree) V.tv = null;
   TV = V.tab === 'today' && V.tv ? tvCtx(V.tv) : null; if (TV) { V.week = TV.w; V.dayIdx = TV.di; }
   main.innerHTML = V.tab === 'today' ? renderToday() : V.tab === 'progress' ? renderProgress() : V.tab === 'guide' ? renderGuide() : V.tab === 'supps' ? renderFuel() : V.tab === 'care' ? renderCare() : V.tab === 'breath' ? renderBreath() : V.tab === 'mind' ? renderMind() : renderSettings();
   try { wmRender(); } catch (e) {}
@@ -5245,7 +5269,7 @@ document.addEventListener('click', ev => {
   const b = ev.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'hidesec') { S.profile.hide = Object.assign({}, S.profile.hide || {}, { [b.dataset.k]: b.dataset.v === '1' }); persist('profile'); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
-  if (a === 'tab') { V.tab = b.dataset.v; try { localStorage.setItem('ma2-tab', V.tab); } catch(e){} V.trn = false; if (V.tab === 'today') { const p = todayPos(); V.week = p.week; V.dayIdx = p.dayIdx; V.tv = tvDay(iso(new Date())) ? iso(new Date()) : null; } render(); window.scrollTo(0,0); }
+  if (a === 'tab') { V.tab = b.dataset.v; try { localStorage.setItem('ma2-tab', V.tab); } catch(e){} V.trn = false; if (V.tab === 'today') { const p = todayPos(); V.week = p.week; V.dayIdx = p.dayIdx; V.tv = tvDay(iso(new Date())) ? iso(new Date()) : null; V.tvFree = false; V.rest = p.rest || null; } render(); window.scrollTo(0,0); }
   else if (a === 'wk') { V.week = Math.min(12, Math.max(wMin(), V.week + (+b.dataset.d))); V.open = null; render(); }
   else if (a === 'day') { V.dayIdx = +b.dataset.i; V.open = null; render(); }
   else if (a === 'open') { V.open = V.open === b.dataset.c ? null : b.dataset.c; render(); }
@@ -5258,7 +5282,9 @@ document.addEventListener('click', ev => {
   else if (a === 'trt') { const m = +b.dataset.v; TRT = m ? { iv: m, end: Date.now() + m * 60000 } : null; try { window.PMAndroid && PMAndroid.keepScreenOn(!!m); } catch (e) {} if (m) toast('Reminder every ' + m + ' min while the app is open'); const y = window.scrollY; render(); window.scrollTo(0, y); }
   else if (a === 'trn-round') { const en = entry(b.dataset.c); en.n = (en.n || 0) + 1; en.dr = []; en.t = Date.now(); saveSession(); const y = window.scrollY; render(); window.scrollTo(0, y); toast('Round ' + en.n + ' done'); }
   else if (a === 'tv-fly') { const t = S.profile.trip; if (t && TV) { const f = new Set(t.fly || []); if (b.dataset.v === '1') f.add(TV.ds); else f.delete(TV.ds); t.fly = [...f]; persist('profile'); } const y = window.scrollY; render(); window.scrollTo(0, y); }
-  else if (a === 'tv-exit') { V.tv = null; TV = null; const p = todayPos(); V.week = p.week; V.dayIdx = p.tv ? 0 : p.dayIdx; V.open = null; render(); window.scrollTo(0, 0); }
+  else if (a === 'tv-free') { V.tv = iso(new Date()); V.tvFree = true; V.trn = false; V.tab = 'today'; V.open = null; render(); window.scrollTo(0, 0); }
+  else if (a === 'rest-prev') { V.rest = null; V.week = +b.dataset.w; V.dayIdx = 0; V.open = null; render(); window.scrollTo(0, 0); }
+  else if (a === 'tv-exit') { V.tvFree = false; V.tv = null; TV = null; const p = todayPos(); V.week = p.week; V.dayIdx = p.tv ? 0 : p.dayIdx; V.rest = p.rest || null; V.open = null; render(); window.scrollTo(0, 0); }
   else if (a === 'tv-open') { const td = iso(new Date()), D = tvDays(); V.tv = tvDay(td) ? td : (D.find(x => x >= td) || D[0] || null); V.open = null; render(); window.scrollTo(0, 0); }
   else if (a === 'tv-day') { V.tv = b.dataset.d; V.open = null; render(); }
   else if (a === 'tv-clear') { S.profile.trip = null; V.tv = null; TV = null; persist('profile'); const p = todayPos(); V.week = p.week; V.dayIdx = p.dayIdx; render(); toast('Trip cleared'); }
