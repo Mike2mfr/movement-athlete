@@ -2067,7 +2067,7 @@ function renderToday(){
   h += '<div class="days" role="tablist">' + DAYKEYS.map((k,i) => {
     const lg = getLog(w, k), sess = sessionOf(w, k);
     let dot = '';
-    if (lg && sess) { const sp = shortPlan(w, k, lg), tot = sess.rows.filter(r => r[2].some(Boolean) && r[0] !== 'R' && !sp.skip.has(r[0])).length, n = Object.keys(lg.entries).filter(k => k !== 'EVE' && k !== 'DAY' && k !== 'XTR' && k !== 'FLX' && k !== 'PHB' && k !== 'TND' && k !== 'WBK' && !/^RB-/.test(k) && !(lg.entries[k].ez && !lg.entries[k].r && !lg.entries[k].res && !(lg.entries[k].dr || []).length)).length; if (n) dot = `<em class="dot ${n >= tot ? '' : 'part'}"></em>`; }
+    if (lg && sess) { const sp = shortPlan(w, k, lg), tot = sess.rows.filter(r => r[2].some(Boolean) && r[0] !== 'R' && !sp.skip.has(r[0])).length, n = Object.keys(lg.entries).filter(k => k !== 'EVE' && k !== 'DAY' && k !== 'XTR' && k !== 'FLX' && k !== 'PHB' && k !== 'TND' && k !== 'POS' && k !== 'WBK' && !/^RB-/.test(k) && !(lg.entries[k].ez && !lg.entries[k].r && !lg.entries[k].res && !(lg.entries[k].dr || []).length)).length; if (n) dot = `<em class="dot ${n >= tot ? '' : 'part'}"></em>`; }
     const d = dateOf(w, i);
     return `<button class="day ${i===di?'sel':''} ${w===pos.week&&i===pos.dayIdx&&!pos.before&&!pos.tv?'today':''}" data-act="day" data-i="${i}" role="tab" aria-selected="${i===di}">${dot}<b>${DAYSHORT[i]}</b><span>${d.getDate()}/${d.getMonth()+1}</span></button>`;
   }).join('') + '</div>';
@@ -2220,7 +2220,7 @@ function renderToday(){
     const od = spSkip.filter(r => { const e = lg?.entries?.[r[0]]; return e && (e.r || e.res || (e.dr || []).length); }).length;
     h += fold('short-skip', SP.pain ? 'Skipped today' : SP.fit ? 'Optional if you have time' : 'Skipped today', `<p class="mut" style="margin:0 0 8px;font-size:13px">Do any of these now or later in the day. Open one and log it here: it stays in this list and still counts towards your progress.</p><div class="list">${body}</div>`, od ? od + '/' + spSkip.length + ' done' : String(spSkip.length), false);
   }
-  const tot = sess.rows.filter(r => r[2].some(Boolean) && r[0] !== 'R' && (!SP.skip.has(r[0]) || (lg && lg.entries[r[0]] && !(lg.entries[r[0]].ez && !lg.entries[r[0]].r && !lg.entries[r[0]].res && !(lg.entries[r[0]].dr || []).length)))).length, n = lg ? Object.keys(lg.entries).filter(k => k !== 'EVE' && k !== 'DAY' && k !== 'XTR' && k !== 'FLX' && k !== 'PHB' && k !== 'TND' && k !== 'WBK' && !/^RB-/.test(k) && !(lg.entries[k].ez && !lg.entries[k].r && !lg.entries[k].res && !(lg.entries[k].dr || []).length)).length : 0;
+  const tot = sess.rows.filter(r => r[2].some(Boolean) && r[0] !== 'R' && (!SP.skip.has(r[0]) || (lg && lg.entries[r[0]] && !(lg.entries[r[0]].ez && !lg.entries[r[0]].r && !lg.entries[r[0]].res && !(lg.entries[r[0]].dr || []).length)))).length, n = lg ? Object.keys(lg.entries).filter(k => k !== 'EVE' && k !== 'DAY' && k !== 'XTR' && k !== 'FLX' && k !== 'PHB' && k !== 'TND' && k !== 'POS' && k !== 'WBK' && !/^RB-/.test(k) && !(lg.entries[k].ez && !lg.entries[k].r && !lg.entries[k].res && !(lg.entries[k].dr || []).length)).length : 0;
   h += `<div class="complete"><span><b class="num">${n}/${tot}</b> logged</span><span class="mut">Easy twice in a row steps it up · Hard twice or missed steps it down</span></div>`;
   h += ((dk === 'D4' || dk === 'D6') ? comboCard() : '') + (TV ? '' : questCard(w));
   h += (hidden('supps') ? '' : fastBanner(iso(dateOf(w, di)))) + foldCard('daily', dailyCard(w, dk)) + (hidden('breath') ? '' : foldCard('breath', breathCard(iso(dateOf(w, di))))) + (hidden('mind') ? '' : foldCard('mind', mindCard(iso(dateOf(w, di))))) + practiceCard(w, dk);
@@ -2287,7 +2287,7 @@ function renderProgress(){
   // adherence
   let logged = 0, planned = 0;
   const pos = todayPos();
-  for (let w = 1; w <= Math.min(12, pos.week); w++) for (let di = 0; di < 6; di++) { if (w === pos.week && di > pos.dayIdx) break; planned++; if (getLog(w, DAYKEYS[di]) && Object.keys(getLog(w, DAYKEYS[di]).entries).filter(k => k !== 'EVE' && k !== 'DAY' && k !== 'XTR' && k !== 'FLX' && k !== 'PHB' && k !== 'TND' && k !== 'WBK' && !/^RB-/.test(k)).length) logged++; }
+  for (let w = 1; w <= Math.min(12, pos.week); w++) for (let di = 0; di < 6; di++) { if (w === pos.week && di > pos.dayIdx) break; planned++; if (getLog(w, DAYKEYS[di]) && Object.keys(getLog(w, DAYKEYS[di]).entries).filter(k => k !== 'EVE' && k !== 'DAY' && k !== 'XTR' && k !== 'FLX' && k !== 'PHB' && k !== 'TND' && k !== 'POS' && k !== 'WBK' && !/^RB-/.test(k)).length) logged++; }
   if (!pos.before) h += fold('pg-adh', 'Sessions logged', `<div><div class="num" style="font-size:22px;font-weight:700">${logged} / ${planned}</div><div class="mut" style="font-size:12.5px">Counted up to today</div></div>`, `${logged}/${planned}`, false);
   const XS = xtrStats();
   if (!pos.before) h += fold('pg-xtr', 'Extra practice', `<div style="display:flex;gap:18px;flex-wrap:wrap"><div><div class="num" style="font-size:22px;font-weight:700">${XS.days} / ${XS.sofar}</div><div class="mut" style="font-size:12.5px">days with extra practice</div></div><div><div class="num" style="font-size:22px;font-weight:700">${XS.streak}</div><div class="mut" style="font-size:12.5px">day streak</div></div><div><div class="num" style="font-size:22px;font-weight:700">${XS.items}</div><div class="mut" style="font-size:12.5px">exercises done</div></div></div><ul class="mut" style="font-size:13px;margin:10px 0 0;padding-left:18px"><li>Splits, pancake + hamstrings: ${XS.split} day${XS.split === 1 ? '' : 's'}</li><li>Bridge + shoulder opening: ${XS.bridge} day${XS.bridge === 1 ? '' : 's'}</li><li>Handstand practice: ${XS.hs} day${XS.hs === 1 ? '' : 's'}</li><li>Wrist and shoulder prehab: ${XS.wrist} day${XS.wrist === 1 ? '' : 's'}</li><li>Easy aerobic: about ${XS.cardio} min</li></ul>`, XS.days + ' days', false);
@@ -4666,6 +4666,7 @@ function dailyItems(dk){
   if (['D1', 'D3'].includes(dk)) it.push(['btshadow', 'Homework · any time', 'Aú de frente at the wall, 5 min', 'Aú de frente hold at the wall, lowering the lead leg slowly 3 × 10s/side · 3 split-leg kick-ups per side. Little and often builds the shape.', 300]);
   if (['D2', 'D4', 'D7'].includes(dk)) it.push(['hsbreath', 'Homework · any time', 'Calm breathing in the handstand', '2 × 30–45s chest-to-wall, slow nasal breathing only, face and neck relaxed. Holding your breath makes the balance stiff and jerky.', 45]);
   { const J = JG[jgCur()], x = dk === 'D6' || dk === 'D7' ? J.m : J.d[JG_D[dk] != null ? JG_D[dk] : 0]; it.push(['jug', 'Homework · any time', 'Juggling, 10 min in 2–3 short blocks', 'Today: ' + x[0] + ' (stage ' + (jgCur() + 1) + '). Short, frequent blocks beat one long one; stop when the throws get sloppy. A block late in the day, before sleep, helps lock it in.', 600]); }
+  if (POS_DAYS.includes(dk)) it.push(['posture', 'Homework · evening', 'Posture routine, ' + (POS_STR_DAYS.includes(dk) ? '15' : '8') + ' min', 'Upper back, chest and shoulders' + (POS_STR_DAYS.includes(dk) ? ', plus the neck and lower-trap strength work' : '') + '. In today\'s Extra practice, with a version for when you have no yoga wheel.', 0, { fold: 'pk-p' }]);
   return it;
 }
 function dailyCard(w, dk){
@@ -4940,10 +4941,47 @@ function condStations(w, lg, cm){
   return `<div style="display:grid;gap:6px;margin:6px 0 4px">${cst(cm).map((c, i) => { const e = CPOOL[c][1][condPick(w, lg, c)]; return `<div style="display:flex;align-items:center;gap:8px;font-size:13px"><span class="mut" style="min-width:92px;font-size:12px">${cm === 'emom' ? 'Min ' + (i + 1) : CPOOL[c][0]}</span><span style="flex:1">${esc((cm === 'emom' ? e[1] : e[2]) + ' · ' + e[0])}</span><button class="chip" data-act="cswap" data-k="${c}" aria-label="Swap ${esc(CPOOL[c][0])} exercise">Swap ↻</button></div>`; }).join('')}</div>
   <details style="margin:4px 0 6px"><summary class="mut" style="font-size:12.5px;cursor:pointer">All exercise options</summary>${Object.values(CPOOL).map(([t, L]) => `<div style="margin:6px 0"><b style="font-size:13px">${esc(t)}</b><ul style="margin:2px 0 0;padding-left:18px;font-size:12.5px">${L.map(e => `<li>${esc(e[0])}</li>`).join('')}</ul></div>`).join('')}<div class="mut" style="font-size:12px">Left out on purpose: kipping pull-ups, handstand push-ups to failure, high-rep push-ups, wall walks and dips (they tire the shoulders and wrists your skills need).</div></details>`;
 }
+/* ---------- Posture routine: upper back, shoulders, head position ---------- */
+const POS_DAYS = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6'], POS_STR_DAYS = ['D2', 'D4', 'D6'];
+const POS_MOB = {
+  wheel: [
+    ['Upper-back roll on the wheel', '60–90s', 'Sit in front of the wheel and lean back so it sits under the shoulder blades. Hands behind the head, elbows in, chin slightly tucked. Push with the legs to roll slowly from the bottom to the top of the shoulder blades. Never on the lower back or the neck.'],
+    ['Upper-back extension holds on the wheel', '3 spots × 3 breaths', 'Stop the wheel at the bottom, middle and top of the shoulder blades. Let the back curve over it, hands still supporting the head. Breathe out fully and let the ribs drop. The key drill for the rounded upper back.'],
+    ['Chest opener over the wheel', '60s arms wide + 60s arms overhead', 'Wheel at mid-back, hips on the floor or slightly lifted. Arms out in a T, then overhead. Opens the chest and the front of the shoulders.'],
+    ['Puppy roll-out on the wheel', '6–8 × 5s', 'Kneel with the forearms or hands on the wheel, roll it forward and let the chest sink toward the floor. Opens the lats your pulling work keeps tight.'],
+    ['Side stretch over the wheel', '30–45s/side', 'Lie on your side over the wheel, top arm overhead. Also helps the side bend of the one-arm handstand.']
+  ],
+  bare: [
+    ['Side-lying open book', '8/side', 'Lie on your side, knees bent at 90° and stacked, arms straight in front. Open the top arm over to the other side and follow it with your eyes; the knees stay together. Breathe out as you open.'],
+    ['Upper-back extension over a chair back', '3 spots × 3 breaths', 'Sit tall on a chair, hands behind the head. Lean back over the top of the backrest at 3 heights by sliding your hips forward a little each time. Breathe out fully and let the ribs drop. A rolled towel or foam roller on the floor works the same way.'],
+    ['Doorway chest stretch', '45s arms at 90° + 45s arms high', 'Forearms on the door frame, step through gently until you feel the chest open. Then slide the arms higher. Chin in, ribs down.'],
+    ['Puppy stretch, hands on a bench or chair', '6–8 × 5s', 'Kneel, hands on a bench, chair or sofa. Sink the chest toward the floor with the arms straight. Opens the lats.'],
+    ['Child\'s pose side reach', '30–45s/side', 'From child\'s pose, walk both hands to one side and breathe into the opposite ribs.']
+  ]
+};
+const POS_STR = [
+  ['Chin tucks lying on your back', '2 × 10, 5s hold', 'Small "yes" nod, the back of the head slides along the floor. Strengthens the deep neck muscles that keep the head from drifting forward.'],
+  ['Prone Y and T raises', '2 × 8 each, 3s hold', 'Face down, forehead on a towel, thumbs up. Lift the arms in a Y, then a T, shoulders down away from the ears. Works the lower and middle traps.'],
+  ['Wall slides with lift-off', '2 × 10', 'Back flat to the wall, ribs down. Slide the arms up; at the top lift the hands off the wall for 2s.'],
+  ['Band pull-aparts, palms up', '2 × 15–20', 'Arms straight, squeeze the shoulder blades back and down. No band: a towel pulled hard apart.']
+];
+function posWheel(){ return !S.profile.posNoWheel; }
+function posturePart(w, dk, short, part){
+  if (!POS_DAYS.includes(dk)) return { h: '', n: 0, all: [] };
+  const mob = POS_MOB[posWheel() ? 'wheel' : 'bare'].map((d, i) => ({ c: 'POS', i, n: d[0], d: d[1], note: d[2] }));
+  let L = short ? mob.slice(1, 3) : mob;
+  if (POS_STR_DAYS.includes(dk)) {
+    const neck = painOn().includes('neck') && painLive(w, DAYKEYS.indexOf(dk));
+    L = L.concat(POS_STR.map((d, i) => ({ c: 'POS', i: 5 + i, n: d[0], d: d[1], note: d[2] })).filter(o => !(neck && (o.i === 5 || o.i === 7))));
+  }
+  const tg = `<div class="ready" style="margin:0 0 6px"><span class="lbl">Equipment</span><button class="chip ${posWheel() ? 'on' : ''}" data-act="poswh" data-v="0">Yoga wheel</button><button class="chip ${posWheel() ? '' : 'on'}" data-act="poswh" data-v="1">No wheel</button></div>`;
+  const sub = tg + (POS_STR_DAYS.includes(dk) ? 'Mobility + strength today, about 15 min.' : 'Mobility only today, about 8 min. The strength part comes Tuesday, Thursday and Saturday' + (dk === 'D1' ? ' (today\'s shoulder circuit already covers it).' : '.')) + ' Best in the evening or after a session. Keep the head supported and never let it hang back; skip any position that bothers the neck or upper trap.';
+  return { h: part('p', 'Posture routine · ' + (POS_STR_DAYS.includes(dk) ? '15 min' : '8 min'), sub, L), all: L };
+}
 function practiceCard(w, dk){
   const col = w % 4 === 0 ? 3 : (w <= 4 ? 0 : w <= 8 ? 1 : 2);
   const X = XTR[dk], F = FLX[dk], R = P.routines && P.routines.evening;
-  if (!X && !F && !R) return '';
+  if (!X && !F && !R && !POS_DAYS.includes(dk)) return '';
   const lg = getLog(w, dk), E = lg && lg.entries || {}, short = !!(lg && lg.xshort);
   const drOf = c => (c === 'WBK' && E[c] && E[c].st !== wbsCur()) ? [] : (E[c] && E[c].dr) || [];
   const seen = new Set();
@@ -4973,6 +5011,7 @@ function practiceCard(w, dk){
     return `<li><button class="rt-item ${on ? 'on' : ''}" data-act="rt" data-c="${o.c}" data-i="${o.i}" aria-pressed="${on}"><span class="check ${on ? 'on' : ''}" aria-hidden="true">${on ? '✓' : ''}</span><span class="rt-txt"><b>${esc(o.n)}${cat && cat[0] ? ` <span class="src ${cat[1]}">${cat[0]}</span>` : ''}</b><span class="rt-dose">${esc(o.d)}</span>${o.note ? `<span class="mut">${esc(o.note)}</span>` : ''}</span></button>${sec ? `<button class="chip tm" data-act="timer" data-s="${sec}" data-l="${esc(o.n)}" data-k="work" style="margin:4px 0 0 34px">⏱ ${fmtT(sec)}</button>` : ''}</li>`; };
   const part = (key, title, sub, list, offl) => { if (!list.length) return ''; const n = list.filter(o => drOf(o.c).includes(o.i)).length;
     return fold('pk-' + key, title, `${sub ? `<div class="mut" style="font-size:12.5px;margin:0 0 4px">${sub}</div>` : ''}<ul class="rt-list" style="margin-top:6px">${list.map(item).join('')}${(offl || []).map(item).join('')}</ul>`, `${n}/${list.length}`, false); };
+  const PO = posturePart(w, dk, short, part); PO.all.forEach(o => all.push(o)); const doneP = PO.all.filter(o => drOf(o.c).includes(o.i)).length;
   let h = `<div class="ready" style="margin:0 0 6px"><span class="lbl">Length</span><button class="chip ${short ? '' : 'on'}" data-act="xshort" data-v="0">Full</button><button class="chip ${short ? 'on' : ''}" data-act="xshort" data-v="1">Short</button></div>`;
   h += `<div class="mut" style="font-size:12.5px">${short ? `Short: ${all.length} of ${fullN} exercises, the essentials of each part. About 15 min${cm ? ' plus the ' + (cm === 'emom' ? '20' : '15') + '-min conditioning' : ''}.` : `One optional session in three parts, about ${dk === 'D7' ? '50' : '45'} min. Do the first part 4–6 h away from the main session; the stretching parts fit best in the evening. Skip it on low-readiness days.`}${col === 3 ? ' Deload week: lighter doses.' : ''}</div>`;
   if (dl) h += `<div class="banner info" style="margin:8px 0 4px"><div><b>Deload week</b>Lighter doses on every part${xoff.length ? `, and ${xoff.length} of the harder drills rest this week (shaded)` : ''}. Keep it easy: the point is to arrive fresh for next week.</div></div>`;
@@ -4980,11 +5019,12 @@ function practiceCard(w, dk){
   if (X && X.rows.some(r => r.c === 'CON') && dl) h += `<div class="mut" style="font-size:12.5px;margin:8px 0 4px"><b>Deload week:</b> easy aerobic only. The EMOM and AMRAP come back next week.</div>`;
   else if (X && X.rows.some(r => r.c === 'CON')) h += `<div class="ready" style="margin:8px 0 2px"><span class="lbl">Cardio</span>${[['', 'Easy aerobic'], ['emom', 'EMOM 20 min'], ['amrap', 'AMRAP 15 min']].map(([k, l]) => `<button class="chip ${cm === k ? 'on' : ''}" data-act="cardio" data-v="${k}">${l}</button>`).join('')}</div>${cm ? `<div class="mut" style="font-size:12px;margin:0 0 4px">${w % 4 === 0 ? 'Deload week: easy aerobic is the better choice this week. ' : ''}Hard conditioning counts as hard work for the legs and cardio: the next sessions trim those areas if needed. Not the day before a heavy handstand or press day. Stations rotate each week; tap Swap to change one.</div>${condStations(w, lg, cm)}` : ''}`;
   h += wbPart(w, dk, lg, part);
+  h += PO.h;
   if (tr.length) h += part('t', dk === 'D7' ? 'Tendon block · optional today' : 'Tendon block · 6–10 min', 'Isometric holds that build tendon strength in the wrists and elbows. Best 6+ h away from the main session (e.g. morning if you train in the evening). Optional: 15 g gelatin or collagen with vitamin C (an orange) 30–60 min before.', tr);
   if (X) h += part('x', '1 · ' + esc(X.t), esc(X.s.replace(/ · \d+ min/, '')) + ' · bodyweight only, easy effort' + (dl ? ' · deload: lighter doses' : ''), xr, xoff);
   if (F) h += part('f', '2 · Flexibility: ' + esc(F.t), 'Mild tension only (4–6/10), long exhales of 4–6s at end range, never hold your breath, never bounce. Hard end-range work for the same area needs about 48 h before the next hard session.', fr);
   if (R) h += part('e', '3 · Evening wind-down', '5–8 slow breaths per position', er);
-  return fold('tc-practice', 'Extra practice · optional', h, `${done}/${all.length}`, false);
+  return fold('tc-practice', 'Extra practice · optional', h, `${done + doneP}/${all.length}`, false);
 }
 function eveningCard(w, dk){
   const R = P.routines && P.routines.evening; if (!R) return '';
@@ -5314,6 +5354,7 @@ document.addEventListener('click', ev => {
   else if (a === 'gsoff') { gsSave({}); render(); toast('Disconnected. Your data stays on this device.'); }
   else if (a === 'openfile') { const pth = b.dataset.p; if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.pm) window.webkit.messageHandlers.pm.postMessage({ open: pth }); else { try { navigator.clipboard.writeText(pth).catch(() => {}); } catch (e) {} toast('Drive files open from the Project Mastery Mac app. Path copied.'); } }
   else if (a === 'cardio') { const lg = ensureLog(V.week, DAYKEYS[V.dayIdx]); if (b.dataset.v) lg.cardio = b.dataset.v; else delete lg.cardio; saveSession(); render(); }
+  else if (a === 'poswh') { S.profile.posNoWheel = b.dataset.v === '1'; persist('profile'); render(); }
   else if (a === 'xshort') { const lg = ensureLog(V.week, DAYKEYS[V.dayIdx]); lg.xshort = b.dataset.v === '1'; saveSession(); render(); }
   else if (a === 'rstr') { S.profile.restStr = b.dataset.v === '1'; persist('profile'); render(); }
   else if (a === 'short') { const lg = ensureLog(V.week, DAYKEYS[V.dayIdx]); lg.short = b.dataset.v === '1'; if (!lg.short) lg.shortAdd = []; saveSession(); render(); }
