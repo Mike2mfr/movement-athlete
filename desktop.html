@@ -1141,6 +1141,8 @@ function hsRestOf(row, w, SP){
   const pi = P.phases.indexOf(phaseOf(w));
   return isDeload(w) ? 'easy chest-to-wall hold 20s' : ['chest-to-wall hold 30s', 'freestanding hold 20–30s, easy', 'freestanding hold or a shape change, 20–30s'][pi];
 }
+// show an explanation only the first time it comes up in a workout
+function once(k){ if (!V._once) V._once = new Set(); if (V._once.has(k)) return false; V._once.add(k); return true; }
 function restStretchMap(sess, dk){
   const L = RSTR[dk], map = {}; if (!L || !rsOn()) return map;
   let i = 0;
@@ -1149,7 +1151,7 @@ function restStretchMap(sess, dk){
     if (!wk.some(Boolean) || ['A','A2','R','PW','SB','BP','SO','WP','FL','BT','KU','MC'].includes(code) || /flare|b-twist|kip-up|macaco/i.test(r[1]) || cat === 'MOB' || restSecs(note) < 60) return;
     const g = code.match(/^([A-Z])\d$/);
     if (g && sess.rows.some(r2 => r2[0] !== code && r2[0].startsWith(g[1]) && /\d$/.test(r2[0]) && r2[4] === 'MOB')) return;
-    map[code] = L[i++ % L.length];
+    if (i < L.length) map[code] = L[i++];
   });
   return map;
 }
@@ -1603,7 +1605,7 @@ function skLevels(k, dk){
 function skLevelList(k, dk, cur, only){
   const M = S.profile.skm || {};
   return skLevels(k, dk).filter(o => !only || o.L === cur).map(o => { const ks = o.items.map((t, i) => k + '|' + (k === 'MC' ? (dk || 'D6') + '|' : '') + o.L + '|' + i), n = ks.filter(x => M[x]).length;
-    return `<div style="margin:6px 0 10px"><div style="font-weight:600;font-size:13.5px">${only ? esc(SK_NAME[k]) + ' · ' + SK_LBL[o.L] + ' drills' : SK_LBL[o.L] + (o.L === cur ? ' · you are here' : '')} <span class="mut skm-n" style="font-weight:400;font-size:12px">${n}/${ks.length} mastered</span></div><div class="mut" style="font-size:12.5px;margin:1px 0 4px">${esc(o.name)}</div><div style="display:grid;gap:6px">${o.items.map((t, i) => `<label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;cursor:pointer"><button class="check ${M[ks[i]] ? 'on' : ''}" data-act="skm" data-k="${ks[i]}" aria-pressed="${!!M[ks[i]]}" aria-label="Mastered: ${esc(t)}" style="flex:none">${M[ks[i]] ? '✓' : ''}</button><span style="padding-top:3px">${esc(t)}</span></label>`).join('')}</div></div>`; }).join('');
+    return `<div style="margin:6px 0 10px"><div style="font-weight:600;font-size:13.5px">${only ? esc(SK_NAME[k]) + ' · ' + SK_LBL[o.L] + ' drills' : SK_LBL[o.L] + (o.L === cur ? ' · you are here' : '')} <span class="mut skm-n" style="font-weight:400;font-size:12px">${n}/${ks.length} mastered</span></div>${only ? '' : `<div class="mut" style="font-size:12.5px;margin:1px 0 4px">${esc(o.name)}</div>`}<div style="display:grid;gap:6px">${o.items.map((t, i) => `<label style="display:flex;gap:10px;align-items:flex-start;font-size:13px;cursor:pointer"><button class="check ${M[ks[i]] ? 'on' : ''}" data-act="skm" data-k="${ks[i]}" aria-pressed="${!!M[ks[i]]}" aria-label="Mastered: ${esc(t)}" style="flex:none">${M[ks[i]] ? '✓' : ''}</button><span style="padding-top:3px">${esc(t)}</span></label>`).join('')}</div></div>`; }).join('');
 }
 function skChips(week, dk, code){
   if (!SK_CODES.includes(code)) return '';
@@ -1611,7 +1613,7 @@ function skChips(week, dk, code){
   if (L == null) return '';
   const sg = skSuggest(k, L);
   let h = `<div class="tm-row" role="group" aria-label="${esc(SK_NAME[k])} level"><span class="mut" style="font-size:12.5px;align-self:center">${esc(SK_NAME[k])} level:</span>${SK_LBL.map((l, i) => `<button class="chip ${L === i ? 'on' : ''}" data-act="skl" data-k="${k}" data-c="${code}" data-v="${i}" aria-pressed="${L === i}">${i ? i : 'Foundation'}</button>`).join('')}</div>`;
-  h += `<div class="sk-cur" style="margin:2px 0 8px;padding:8px 10px;border:1px solid var(--line, rgba(127,127,127,.25));border-radius:10px">${skLevelList(k, dk, L, true)}<div class="mut" style="font-size:11.5px;margin-top:2px">Tick a drill once you've mastered it. Every level is listed in the Guide.</div></div>`;
+  h += `<div class="sk-cur" style="margin:2px 0 8px;padding:8px 10px;border:1px solid var(--line, rgba(127,127,127,.25));border-radius:10px">${skLevelList(k, dk, L, true)}${once('sk') ? `<div class="mut" style="font-size:11.5px;margin-top:2px">Tick a drill once you've mastered it. Every level is listed in the Guide.</div>` : ''}</div>`;
   if (sg) h += `<div class="tm-row"><span class="mut" style="font-size:12.5px;align-self:center">${sg === 'up' ? 'Two easy sessions in a row.' : 'This level is too hard right now.'}</span><button class="chip on" data-act="skl" data-k="${k}" data-c="${code}" data-v="${sg === 'up' ? L + 1 : L - 1}">${sg === 'up' ? 'Move up to ' + SK_LBL[L + 1] : 'Go back to ' + SK_LBL[L - 1]}</button></div>`;
   return h;
 }
@@ -2104,7 +2106,7 @@ function renderToday(){
   const spSkip = sess.rows.filter(r => SP.skip.has(r[0])), spTrim = sess.rows.filter(r => SP.trim.has(r[0]) && !SP.skip.has(r[0]));
   if (!TV && SHORT['P' + (P.phases.indexOf(phaseOf(w)) + 1)]?.[dk]) h += `<div class="ready"><span class="lbl">Session length</span><button class="chip ${SP.on ? '' : 'on'}" data-act="short" data-v="0">Full</button><button class="chip ${SP.on ? 'on' : ''}" data-act="short" data-v="1">Short</button><span class="mut num" style="font-size:12.5px;margin-left:auto">≈ ${fmtDur(estSessionMin(w, dk, SP))}</span></div>`;
   h += `<div class="ready"><span class="lbl">Rest stretches</span><button class="chip ${rsOn() ? 'on' : ''}" data-act="rstr" data-v="1">On</button><button class="chip ${rsOn() ? '' : 'on'}" data-act="rstr" data-v="0">Off</button></div>`;
-  const RSM = restStretchMap(sess, dk);
+  const RSM = restStretchMap(sess, dk); V._once = new Set();
   if (SP.on) h += `<div class="banner info" style="margin:0 0 12px"><div><b>Short session</b>${spSkip.length} non-essential exercise${spSkip.length === 1 ? '' : 's'} skipped and ${spTrim.length} with half the sets. The skill work (handstand, one-arm, press, flare, B-twist) and the main strength lifts stay. Skipped ones are listed at the bottom if you want one back.</div></div>`;
   if (jet) h += `<div class="banner warn" style="margin:0 0 12px"><div><b>Jet lag: sets halved</b>First 2 travel days. Pick Good or OK above if you feel fresh.</div></div>`;
   else if (mini && ready !== 'low') h += `<div class="banner warn" style="margin:0 0 12px"><div><b>Mini-deload: sets halved</b>Your last 3 sessions were marked Low readiness, so for 3 sessions you do half the sets at the same loads. Fatigue drops fast this way while strength holds.</div></div>`;
@@ -2189,7 +2191,7 @@ function renderToday(){
     h += cueLine(row) + dlBox(code, w, rx, row[1]) + shBox(row, w, rx);
     const tm = timerSpec(rx, note), noteV = tm && tm.rest ? noRest(note) : note; if (tm) h += `<div class="tm-row">${tm.work ? `<button class="chip tm" data-act="timer" data-s="${tm.work}" data-l="${esc(name)}" data-k="work">⏱ ${fmtT(tm.work)}${tm.side ? ' / side' : ''}</button>` : ''}${tm.rest ? `<button class="chip tm rest" data-act="timer" data-s="${tm.rest}" data-l="${esc(name)}" data-k="rest">Rest ${fmtT(tm.rest)}</button>` : ''}</div>`;
     const hsR = off ? '' : hsRestOf(row, w, SP);
-    if (hsR) h += `<div class="rs-strip hs-strip"><span class="rs-ic" aria-hidden="true">⤒</span><span><b>Handstand in the rest:</b> ${esc(hsR)}${RSM[code] ? ', then the stretch' : ''}. Skip it before your last set if the legs need the full rest.</span></div>`;
+    if (hsR) { const k1 = once('hs:' + hsR); h += `<div class="rs-strip hs-strip"><span class="rs-ic" aria-hidden="true">⤒</span><span><b>Handstand in the rest${k1 ? ':' : ''}</b> ${k1 ? esc(hsR) + (RSM[code] ? ', then the stretch' : '') + '. Skip it before your last set if the legs need the full rest.' : 'as above.'}</span></div>`; }
     if (RSM[code] && !off) h += `<div class="rs-strip"><span class="rs-ic" aria-hidden="true">↻</span><span><b>Stretch in the rest:</b> ${esc(RSM[code][0])} · ${esc(RSM[code][1])}</span></div>`;
     if (open) {
       h += `<div class="ex-body">${noteV?`<div class="ex-note">${esc(relbl(isPct ? withKg(noteV) : noteV))}</div>`:''}${DESKTOP ? learnMore(name) : ''}${/^A\d?$/.test(code) ? '' : `<div class="ex-note" style="margin-top:6px;border-left:3px solid #2b7a62;padding-left:8px"><b>${ezOn ? 'Doing the easier option:' : 'Too hard today? Easier option:'}</b> ${esc(ezv[0])}. ${esc(ezv[1])}<div style="margin-top:6px"><button class="chip ${ezOn ? 'on' : ''}" data-act="ez" data-c="${code}">${ezOn ? 'Back to the original' : 'Use the easier option today'}</button></div></div>`}${RSM[code] ? `<div class="ex-note" style="margin-top:6px"><b>During each rest:</b> ${esc(RSM[code][0])} ${esc(RSM[code][1])}. ${esc(RSM[code][2])} Easy, about 60–70% of your range. Stop 20s before the next set.</div>` : ''}`;
@@ -4265,7 +4267,7 @@ function shSets(row, w, n){
 function shBox(row, w, rx){
   if (w < rotFrom()) return '';
   const S2 = shSets(row, w, wmSets(rx || '')); if (!S2) return '';
-  return `<div class="rs-strip" style="margin:8px 0"><span class="rs-ic" aria-hidden="true">⇄</span><span><b>Random order:</b> ${S2.map((a, i) => `set ${i + 1}: ${a.map(esc).join(' → ')}`).join(' · ')}. Mixing the order helps the skill stick. <button class="chip" data-act="sh-roll" style="margin-left:4px">Shuffle</button></span></div>`;
+  return `<div class="rs-strip" style="margin:8px 0"><span class="rs-ic" aria-hidden="true">⇄</span><span><b>Random order:</b> ${S2.map((a, i) => `set ${i + 1}: ${a.map(esc).join(' → ')}`).join(' · ')}.${once('sh') ? ' Mixing the order helps the skill stick.' : ''} <button class="chip" data-act="sh-roll" style="margin-left:4px">Shuffle</button></span></div>`;
 }
 /* ================= roadmap methods ================= */
 // Tendon block (Baar): short isometric mini-session, 6+ h from the main session
@@ -4292,7 +4294,7 @@ function dlSets(code, w, n, name){
 }
 function dlBox(code, w, rx, name){
   const L = dlSets(code, w, wmSets(rx || ''), name); if (!L) return '';
-  return `<div class="rs-strip" style="margin:8px 0"><span class="rs-ic" aria-hidden="true">≋</span><span><b>Vary each set:</b> ${L.map((v, i) => `set ${i + 1} ${esc(v)}`).join(' · ')}. Change one thing on purpose every set: it teaches the skill faster than repeating the same rep. <button class="chip" data-act="dl-roll" style="margin-left:4px">New variations</button></span></div>`;
+  return `<div class="rs-strip" style="margin:8px 0"><span class="rs-ic" aria-hidden="true">≋</span><span><b>Vary each set:</b> ${L.map((v, i) => `set ${i + 1} ${esc(v)}`).join(' · ')}.${once('dl') ? ' Change one thing on purpose every set: it teaches the skill faster than repeating the same rep.' : ''} <button class="chip" data-act="dl-roll" style="margin-left:4px">New variations</button></span></div>`;
 }
 // One external cue per skill (Wulf)
 const CUES = [
@@ -4315,6 +4317,7 @@ function cueOf(row){ const c = CUES.find(x => x[2](row)); if (!c) return null; c
 function cueLine(row){
   const c = cueOf(row); if (!c) return '';
   if (V.cueEdit === c.k) return `<div class="cue-ed"><label class="mut" style="font-size:12px">Your cue for ${esc(c.l)}</label><input type="text" data-cue="${c.k}" value="${esc(c.t)}" maxlength="80"><div style="display:flex;gap:6px"><button class="chip on" data-act="cue-save" data-k="${c.k}">Save</button>${c.own ? `<button class="chip" data-act="cue-reset" data-k="${c.k}">Default</button>` : ''}<button class="chip" data-act="cue-edit" data-k="">Cancel</button></div></div>`;
+  if (!once('cue:' + c.k)) return '';
   return `<div class="cue"><span class="cue-l">Cue</span><span class="cue-t">“${esc(c.t)}”</span><button class="chip" data-act="cue-edit" data-k="${c.k}" aria-label="Edit the cue">Edit</button></div>`;
 }
 // Potentiation before explosive skills
