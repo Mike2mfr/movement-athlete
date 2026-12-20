@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")"
 BT=/opt/android/sdk/build-tools/35.0.0; AJ=/opt/android/sdk/platforms/android-34/android.jar
 KEYDIR=${KEYDIR:-"/mnt/user-data/uploads/Applications/00 CLAUDE APPS/Project Mastery Android"}
-VC=${VC:-4}; VN=${VN:-1.4}
+VC=${VC:-5}; VN=${VN:-1.5}
 cp "$1" assets/www/index.html
 rm -rf build && mkdir -p build/res build/gen build/cls build/dex
 $BT/aapt2 compile --dir res -o build/res/res.zip
