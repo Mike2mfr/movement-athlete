@@ -1,0 +1,25 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+  android:orientation="vertical" android:background="@drawable/wbg" android:padding="12dp">
+  <TextView android:id="@+id/eb" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Skills" android:textSize="12sp" android:textColor="#A6E9E6DF" android:layout_marginBottom="2dp"/>
+  <LinearLayout android:id="@+id/s0" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingTop="3dp" android:paddingBottom="3dp" android:visibility="gone">
+    <TextView android:id="@+id/k0" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="#A6E9E6DF" android:maxLines="1" android:ellipsize="end"/>
+    <TextView android:id="@+id/v0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:textStyle="bold" android:textColor="#FFE9E6DF" android:layout_marginLeft="6dp"/>
+  </LinearLayout>
+<LinearLayout android:id="@+id/s1" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingTop="3dp" android:paddingBottom="3dp" android:visibility="gone">
+    <TextView android:id="@+id/k1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="#A6E9E6DF" android:maxLines="1" android:ellipsize="end"/>
+    <TextView android:id="@+id/v1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:textStyle="bold" android:textColor="#FFE9E6DF" android:layout_marginLeft="6dp"/>
+  </LinearLayout>
+<LinearLayout android:id="@+id/s2" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingTop="3dp" android:paddingBottom="3dp" android:visibility="gone">
+    <TextView android:id="@+id/k2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="#A6E9E6DF" android:maxLines="1" android:ellipsize="end"/>
+    <TextView android:id="@+id/v2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:textStyle="bold" android:textColor="#FFE9E6DF" android:layout_marginLeft="6dp"/>
+  </LinearLayout>
+<LinearLayout android:id="@+id/s3" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingTop="3dp" android:paddingBottom="3dp" android:visibility="gone">
+    <TextView android:id="@+id/k3" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="#A6E9E6DF" android:maxLines="1" android:ellipsize="end"/>
+    <TextView android:id="@+id/v3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:textStyle="bold" android:textColor="#FFE9E6DF" android:layout_marginLeft="6dp"/>
+  </LinearLayout>
+<LinearLayout android:id="@+id/s4" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingTop="3dp" android:paddingBottom="3dp" android:visibility="gone">
+    <TextView android:id="@+id/k4" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="#A6E9E6DF" android:maxLines="1" android:ellipsize="end"/>
+    <TextView android:id="@+id/v4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="14sp" android:textStyle="bold" android:textColor="#FFE9E6DF" android:layout_marginLeft="6dp"/>
+  </LinearLayout>
+  <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Open the app once to load your skills." android:textSize="13sp" android:textColor="#A6E9E6DF" android:visibility="gone"/>
+</LinearLayout>

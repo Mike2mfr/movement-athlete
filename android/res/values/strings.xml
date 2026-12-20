@@ -1,0 +1,7 @@
+<resources>
+  <string name="d_today">Today\'s session, with a button to start workout mode</string>
+  <string name="d_rest">Rest countdown on the home screen: 60s, 90s or 2 min</string>
+  <string name="d_daily">Tick your daily protocol from the home screen</string>
+  <string name="d_streak">This week\'s days, your streak and the next milestone</string>
+  <string name="d_skills">Skill levels and your best holds</string>
+</resources>

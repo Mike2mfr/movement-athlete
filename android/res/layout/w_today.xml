@@ -1,0 +1,14 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+  android:orientation="vertical" android:background="@drawable/wbg" android:padding="14dp">
+  <TextView android:id="@+id/eb" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="#A6E9E6DF" android:maxLines="1" android:ellipsize="end"/>
+  <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="18sp" android:textStyle="bold" android:textColor="#FFE9E6DF" android:maxLines="2" android:ellipsize="end" android:layout_marginTop="2dp"/>
+  <TextView android:id="@+id/sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="#A6E9E6DF" android:maxLines="2" android:ellipsize="end" android:layout_marginTop="2dp"/>
+  <ProgressBar android:id="@+id/bar" style="@android:style/Widget.Material.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="8dp"
+    android:max="100" android:progress="0" android:progressTint="#FF5FBF86" android:progressBackgroundTint="#55E9E6DF"/>
+  <LinearLayout android:id="@+id/btns" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="10dp">
+    <TextView android:id="@+id/go" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="▶  Start workout" android:textSize="13sp" android:textStyle="bold" android:textColor="#FF15181D"
+      android:background="@drawable/pill_on" android:paddingLeft="14dp" android:paddingRight="14dp" android:paddingTop="7dp" android:paddingBottom="7dp"/>
+    <TextView android:id="@+id/pain" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Pain check-in" android:textSize="13sp" android:textColor="#FFE9E6DF"
+      android:background="@drawable/pill" android:paddingLeft="14dp" android:paddingRight="14dp" android:paddingTop="7dp" android:paddingBottom="7dp" android:layout_marginLeft="8dp"/>
+  </LinearLayout>
+</LinearLayout>

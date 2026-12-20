@@ -726,7 +726,7 @@ function dateOf(week, dayIdx){ if (TV && week === TV.w && dayIdx === TV.di) retu
 const LS_KEY = 'ma2-state-v1';
 let S = { profile:{ startDate: iso(mondayOf(new Date())), bw:90 }, logs:{}, metrics:{ entries:[] }, supps:{ items:[] }, supplog:{} };
 function loadLocal(){ try { const r = localStorage.getItem(LS_KEY); if (r) { const o = JSON.parse(r); S.profile = Object.assign(S.profile, o.profile||{}); S.logs = o.logs||{}; S.metrics = o.metrics||{entries:[]}; S.supps = o.supps||{items:[]}; S.supplog = o.supplog||{}; S.breath = o.breath||null; S.mind = o.mind||null; S.fast = o.fast||null; return true; } } catch(e){} return false; }
-function saveLocal(){ try { PMX.snapshot();localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch(e){try{localStorage.removeItem('pm2.copies');localStorage.setItem(LS_KEY,JSON.stringify(S));toast('Local snapshots cleared for space. Export your data.')}catch{toast('Storage full. Export your data now.')}} }
+function saveLocal(){ try { PMX.snapshot();localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch(e){try{localStorage.removeItem('pm2.copies');localStorage.setItem(LS_KEY,JSON.stringify(S));toast('Local snapshots cleared for space. Export your data.')}catch{toast('Storage full. Export your data now.')}} try { pmWgSoon(); } catch(e){} }
 const hadLocal = loadLocal();
 
 let DB = null, UID = null, syncMode = 'local';
@@ -5425,6 +5425,71 @@ function renderWidget(){
   el.onclick = ev => { const b = ev.target.closest('[data-w]'); if (b) post(b.dataset.w === 'wm' ? { show: true, wm: true } : { show: true }); };
 }
 if (WIDGET) { window.addEventListener('storage', () => { clearTimeout(window.__wgT); window.__wgT = setTimeout(() => location.reload(), 800); }); setInterval(() => location.reload(), 120000); }
+/* ---------- Android home-screen widgets (APK only): send data, take back widget ticks ---------- */
+function wgOn(){ return !!(window.PMAndroid && window.PMAndroid.widgetData); }
+function wgDay(d){
+  const p = posOfDate(d), o = { eb: '', title: '', sub: '', done: 0, total: 0, train: false, daily: [], dd: [] };
+  const wd = d.toLocaleDateString(undefined, { weekday: 'long' });
+  if (!p) { const pos = todayPos(); o.eb = wd; o.title = pos.after ? 'Cycle complete' : 'Program not started'; o.sub = 'Open the app for the next block.'; return o; }
+  if (p.rest) { o.eb = 'Rest week · ' + wd; o.title = 'Full rest'; o.sub = 'No training this week. The program picks up next Monday.'; return o; }
+  if (p.tv) { o.eb = 'Travel · ' + wd; o.title = 'Travel workouts'; o.sub = 'Hotel-room sessions are in the app.'; return o; }
+  const w = p.week, dk = DAYKEYS[p.dayIdx], sess = sessionOf(w, dk), lg = getLog(w, dk) || { entries: {} };
+  o.eb = 'Week ' + w + ' · ' + wd + (isDeload(w) ? ' · Deload' : '');
+  if (dk === 'D7' || !sess) { o.title = 'Rest day'; o.sub = 'Recovery, mobility and the week recap.'; }
+  else {
+    const wi = (w - 1) % 4, rows = sess.rows.filter(r => r[2] && r[2][wi] && r[2][wi] !== 'TEST' && !/\(optional\)|· optional/i.test(r[1] + ' ' + r[2][wi]));
+    o.train = true; o.title = clean(sess.title || phaseOf(w).name); o.total = rows.length;
+    o.done = rows.filter(r => { const e = lg.entries[r[0]]; return e && (e.r || e.sd || (e.dr && e.dr.length)); }).length;
+    o.sub = '≈ ' + fmtDur(estSessionMin(w, dk)) + ' · ' + o.done + '/' + o.total + ' done' + (painOn().length ? ' · adapted for pain' : '');
+  }
+  try { o.daily = dailyItems(dk).map((x, i) => ({ i, t: x[2] })); const e = lg.entries.DAY; o.dd = (e && e.dr) || []; } catch (e) {}
+  return o;
+}
+function wgStreak(){
+  const pos = todayPos(); if (pos.before) return null;
+  const w = pos.week, R = recapData(w), cells = DAYKEYS.map((dk, di) => { const d = dateOf(w, di); return { d: iso(d), l: d.toLocaleDateString(undefined, { weekday: 'narrow' }), s: R.days[di] === 2 ? 'done' : R.days[di] === 1 ? 'xtr' : dk === 'D7' ? 'rest' : 'miss' }; });
+  let next;
+  if (pos.rest) next = 'Back to the program next Monday';
+  else if (w < 12) next = 'Next: week ' + (w + 1) + (isDeload(w + 1) ? ', deload' : w + 1 === 12 ? ', last week of the cycle' : '') + ' · ' + dateOf(w + 1, 0).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  else next = 'Cycle ends ' + dateOf(12, 6).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  return { eb: 'Week ' + w + ' · ' + R.sess + '/6 sessions · ' + R.streak + '-day streak', cells, next };
+}
+function wgSkills(){
+  const out = [];
+  [['KU', 'Kip-up'], ['MC', 'Macaco']].forEach(([k, l]) => { try { const v = skCur(k); if (v != null) out.push([l, v ? 'Level ' + v : 'Foundation']); } catch (e) {} });
+  const best = (mk, hk) => { let b = null; S.metrics.entries.forEach(x => { if (x.k === mk && (b == null || +x.v > b)) b = +x.v; }); (hk || []).forEach(k => { const v = swBest(k); if (v != null && (b == null || v > b)) b = v; }); return b; };
+  const hs = best('hs', ['hs']), oa = best('oahsA', ['oaL', 'oaR']), fl = best('fl');
+  if (hs != null) out.push(['Handstand', hs + 's']);
+  if (oa != null) out.push(['One-arm HS', oa + 's']);
+  if (fl != null) out.push(['Front lever', fl + 's']);
+  return out.slice(0, 5);
+}
+function wgPush(){
+  if (!wgOn()) return;
+  try { const days = {}; for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() + i); days[iso(d)] = wgDay(d); }
+    PMAndroid.widgetData(JSON.stringify({ v: 1, gen: Date.now(), days, streak: wgStreak(), skills: wgSkills() })); } catch (e) {}
+}
+function pmWgSoon(){ if (!wgOn()) return; clearTimeout(window.__wgP); window.__wgP = setTimeout(wgPush, 600); }
+function wgPull(){
+  if (!wgOn() || !PMAndroid.widgetTicks) return false;
+  let T = []; try { T = JSON.parse(PMAndroid.widgetTicks() || '[]'); } catch (e) {}
+  if (!T.length) return false;
+  const touched = new Set();
+  T.forEach(t => { const p = posOfDate(parseISO(t.d)); if (!p || p.rest || p.tv) return; const dk = DAYKEYS[p.dayIdx], lg = ensureLog(p.week, dk), en = lg.entries.DAY = lg.entries.DAY || {}; en.dr = en.dr || []; const k = en.dr.indexOf(t.i); if (t.on && k < 0) en.dr.push(t.i); if (!t.on && k >= 0) en.dr.splice(k, 1); en.t = Date.now(); touched.add(logKey(p.week, dk)); });
+  touched.forEach(k => persist('log-' + k));
+  return touched.size > 0;
+}
+window.pmWgResume = () => { if (wgPull()) render(); pmWgSoon(); };
+window.pmWidgetAction = a => {
+  try {
+    wgPull(); const pos = todayPos();
+    if (!pos.before && !pos.after && !pos.rest && !pos.tv) { V.week = pos.week; V.dayIdx = pos.dayIdx; }
+    V.tab = a === 'progress' ? 'progress' : 'today'; render(); window.scrollTo(0, 0);
+    if (a === 'workout') { const b = document.querySelector('[data-act="wm-open"]'); if (b) b.click(); }
+    else if (a === 'pain') { const el = document.querySelector('[data-act="phz"]'); if (el) el.scrollIntoView({ block: 'center' }); }
+  } catch (e) {}
+};
+setTimeout(() => { if (wgOn()) { if (wgPull()) render(); wgPush(); } }, 1500);
 function render(){
   if (WIDGET) { renderWidget(); return; }
   const main = $('#main');
