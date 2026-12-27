@@ -145,7 +145,7 @@ const lastEff = x => { const s = (x.setList || []).filter(q => q.effort != null)
 function lastComparable(name, rx, k) {
   const t = targetReps(rx), from = ago(27), v = PMC.vof(name);
   if (!v || v.kind !== 'work') return null;
-  return events().filter(x => x.type === 'exercise' && x.name === name && x.k !== k && x.d && x.d >= from && targetReps(x.rx) === t && !x.deload && !x.test && !x.partial && !x.restricted && (x.sets == null ? x.r : x.planned == null || x.sets >= x.planned)).pop() || null;
+  return events().filter(x => x.type === 'exercise' && !x.own && x.name === name && x.k !== k && x.d && x.d >= from && targetReps(x.rx) === t && !x.deload && !x.test && !x.partial && !x.restricted && (x.sets == null ? x.r : x.planned == null || x.sets >= x.planned)).pop() || null;
 }
 let pend = [];
 function begin() { pend = []; }

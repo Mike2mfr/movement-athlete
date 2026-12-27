@@ -573,7 +573,7 @@ function historyRows(){
  const date=e.pmCoach?.d||e.t&&Number.isFinite(+e.t)?iso(new Date(+e.t)):l.osDate;
  if(!date||date>day())continue;
  a.push({date,k,l,code,e,r:e.r==='missed'?'miss':e.r,t:+e.t||0})}}
- return a.sort((a,b)=>a.t-b.t)
+ a.push(...PMC.my.rows());return a.sort((a,b)=>a.t-b.t)
 }
 const inDays=(n,rows=historyRows())=>rows.filter(r=>r.date>=ago(n-1));
 
@@ -688,6 +688,7 @@ return {page,lab,stamp,discard,snapshot,snapPanel,skills};
 .anat .pm-mus .chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 12px;min-height:44px;font-size:12.5px;font-weight:600}.anat .pm-mus .chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .anat .pm-src{color:var(--accent);text-decoration:underline;padding:6px 2px}
 .os .big2.pm-mid{font-family:var(--f-body);font-size:15px}
+.pm-coach textarea{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--fg);font:inherit;font-size:15px;line-height:1.5;resize:vertical}
 </style>
 <script id="pmc-js">
 /* Project Mastery coaching layer · exercise map (reviewed by exact exercise name, never matched by text for counts)
@@ -873,6 +874,7 @@ function events() {
   });
   atts.forEach(a => { const id = 'att|' + a.id; if (seen.has(id)) return; seen.add(id); L.push({ type: 'attempt', id, a, skill: a.skill, d: a.d, n: +a.n || 0, ok: +a.ok || 0, best: a.best, side: a.side || 'Both', v: null, t: +a.id || 0, k: a.sessionId || null }); });
   (S.profile.holds || []).forEach(h => { const id = 'hold|' + h.t + '|' + h.k; if (seen.has(id)) return; seen.add(id); L.push({ type: 'hold', id, h, d: h.d, sec: +h.v || 0, v: null, t: h.t }); });
+  PMC.my.events().forEach(x => L.push(x));
   L.sort((a, b) => (a.d || '') < (b.d || '') ? -1 : (a.d || '') > (b.d || '') ? 1 : a.t - b.t);
   cache = { S, n: PMC.tick, L }; return L;
 }
@@ -1083,7 +1085,7 @@ const lastEff = x => { const s = (x.setList || []).filter(q => q.effort != null)
 function lastComparable(name, rx, k) {
   const t = targetReps(rx), from = ago(27), v = PMC.vof(name);
   if (!v || v.kind !== 'work') return null;
-  return events().filter(x => x.type === 'exercise' && x.name === name && x.k !== k && x.d && x.d >= from && targetReps(x.rx) === t && !x.deload && !x.test && !x.partial && !x.restricted && (x.sets == null ? x.r : x.planned == null || x.sets >= x.planned)).pop() || null;
+  return events().filter(x => x.type === 'exercise' && !x.own && x.name === name && x.k !== k && x.d && x.d >= from && targetReps(x.rx) === t && !x.deload && !x.test && !x.partial && !x.restricted && (x.sets == null ? x.r : x.planned == null || x.sets >= x.planned)).pop() || null;
 }
 let pend = [];
 function begin() { pend = []; }
@@ -1505,7 +1507,7 @@ const evLine = x => x.type === 'attempt' ? `${x.side} · ${x.ok}/${x.n} clean` :
 function drawer() {
   const d = V.pmSee; if (!d) return '';
   const L = findEv(d.v, d.a, d.z).slice().reverse();
-  return `<div class="pm-sheet" role="dialog" aria-label="Sessions"><div class="pm-sheet-in card"><div class="pm-h"><h3>Sessions</h3>${b('see-x', 'Close', null, 'btn ghost')}</div>${L.length ? `<ul class="pm-list">${L.slice(0, 120).map(x => `<li><b>${fmD(x.d)}</b> · ${esc(evName(x))}<br><span class="mut pm-s">${esc(evLine(x))}</span> ${x.week && x.cycle === cycN() && x.type === 'exercise' ? b('see-go', 'Open log', { w: x.week, d: x.day, c: x.code }, 'pm-src') : ''}</li>`).join('')}</ul>` : '<p>No sessions here.</p>'}</div></div>`;
+  return `<div class="pm-sheet" role="dialog" aria-label="Sessions"><div class="pm-sheet-in card"><div class="pm-h"><h3>Sessions</h3>${b('see-x', 'Close', null, 'btn ghost')}</div>${L.length ? `<ul class="pm-list">${L.slice(0, 120).map(x => `<li><b>${fmD(x.d)}</b> · ${esc(evName(x))}<br><span class="mut pm-s">${esc(evLine(x))}</span> ${x.week && x.cycle === cycN() && x.type === 'exercise' ? b('see-go', 'Open log', { w: x.week, d: x.day, c: x.code }, 'pm-src') : x.own ? '<span class="mut pm-s">my workout</span> ' + b('my-go', 'Open log', { id: x.own }, 'pm-src') : ''}</li>`).join('')}</ul>` : '<p>No sessions here.</p>'}</div></div>`;
 }
 H.see = (el, d) => { V.pmSee = { v: d.v, a: d.a, z: d.z }; PMC.sheet(); };
 H['see-x'] = () => { V.pmSee = null; PMC.sheet(); };
@@ -1586,7 +1588,7 @@ function insightList(L) {
     const v = hs.map(q => q.s).sort((a, z) => a - z), md = v.length ? (v[Math.floor((v.length - 1) / 2)] + v[Math.ceil((v.length - 1) / 2)]) / 2 : null;
     if (md == null || v[0] === v[v.length - 1]) out.push({ t: 'Sleep and skill consistency', ready: false, h: `<p class="mut">${md == null ? 'Need 5 more comparable days in this group.' : 'Every recorded night was the same length, so there is nothing to compare.'}</p>`, sub: bad ? bad + ' sleep entries outside 0–24 h left out' : '', days: [] });
     else two('Sleep and skill consistency', top.g, hs.filter(q => q.s < md), hs.filter(q => q.s >= md), `Below ${md} h`, `${md} h or more`, bad ? bad + ' invalid sleep entries left out' : '');
-    const xt = d => { const q = posOfDate(parseISO(PMC.shift(d, -1))); if (!q || !q.week) return null; const lg = getLog(q.week, DAYKEYS[q.dayIdx]); if (!lg) return null; const e = lg.entries || {}; if ((e.XTR && (e.XTR.dr || []).length) || (e.FLX && (e.FLX.dr || []).length) || (lg.other || []).length) return true; return D(lg).noExtra ? false : null; };
+    const xt = d => { if (PMC.my.on(PMC.shift(d, -1)).some(w => !w.prog)) return true; const q = posOfDate(parseISO(PMC.shift(d, -1))); if (!q || !q.week) return null; const lg = getLog(q.week, DAYKEYS[q.dayIdx]); if (!lg) return null; const e = lg.entries || {}; if ((e.XTR && (e.XTR.dr || []).length) || (e.FLX && (e.FLX.dr || []).length) || (lg.other || []).length) return true; return D(lg).noExtra ? false : null; };
     two('After extra practice', top.g, top.days.filter(q => xt(q.d) === true), top.days.filter(q => xt(q.d) === false), 'Day after extra practice', 'Day after none');
     const wd = {}; top.days.forEach(q => (wd[(parseISO(q.d).getDay() + 6) % 7] = wd[(parseISO(q.d).getDay() + 6) % 7] || []).push(q)); const W = Object.entries(wd).filter(([, q]) => q.length >= 5);
     out.push({ t: 'Practice by weekday', ready: W.length > 1, sub: attName(top.g), h: W.length > 1 ? `<p>${W.map(([k, q]) => `${DAYSHORT[k]} <b>${pct(groupMean(q.map(z => z.r)))}</b> (${q.length} days)`).join(' · ')}</p>` : `<p class="mut">Need ${Math.max(1, 5 - ((Object.values(wd).map(q => q.length).sort((a, z) => z - a)[1]) || 0))} more comparable days in this group.</p>`, days: top.days.map(q => q.d) });
@@ -1811,6 +1813,112 @@ H['f-undel'] = () => { const r = FM.undo; if (r && commit(h => { const c = h.C()
 H.noex = () => { if (commit(h => { const x = h.D(h.log(V.week, PMC.curDk())); x.noExtra ? delete x.noExtra : x.noExtra = true; })) redraw(); };
 
 Object.assign(PMC, { revision, propose, applyTo, canStart, startCycle, withState, cycleCard, cycleEntry, blockSec, rowSec, remaining, cutPlan, timeCard, clockStart, wmClock, restBegin, restEnd, setTime, angle, film, filmMount, nextStart });
+})();
+
+/* My workouts: self-made sessions written as notes, saved by date and counted in the program */
+(() => {
+const { C, commit, setting, b, card, fmD, today, redraw, H, HC, D } = PMC;
+const KEY = d => 'my-' + d;
+const on = d => ((S.logs[KEY(d)] || {}).mine || []);
+const all = () => Object.keys(S.logs || {}).filter(k => k.startsWith('my-')).sort().flatMap(k => (S.logs[k].mine || []).map(w => Object.assign({ d: k.slice(3) }, w)));
+// names people write → the exercise the app already knows. Shown in the preview, so nothing is counted silently.
+const AL = {};
+Object.entries({ 'Pull-up (bodyweight)': 'pull up,pull ups,pullup,pullups,strict pull ups,traction,tractions', 'Chin-up (bodyweight)': 'chin up,chin ups,chinups', 'Weighted pull-up wave': 'weighted pull up,weighted pull ups', 'Push-up': 'push up,push ups,pushup,pushups,pompe,pompes', 'Flat bench press': 'bench,bench press,barbell bench press', 'Flat dumbbell press': 'dumbbell press,dumbbell bench press', 'Seated cable row': 'cable row,cable rows', 'Chest-supported dumbbell row': 'dumbbell row,dumbbell rows', 'Lat pulldown (cable)': 'lat pulldown,lat pulldowns,pulldown', 'Archer table row': 'table row,table rows,inverted row,inverted rows', 'Back squat': 'squat,squats,back squats,barbell squat', 'Goblet squat': 'goblet squats', 'Leg press': 'leg press', 'Dumbbell split squat': 'split squat,split squats,bulgarian split squat,bulgarian split squats,slow split squats,lunges,lunge', 'Pistol squat (tempo 3011)': 'pistol,pistols,pistol squat,pistol squats', 'Deep-range RDL': 'rdl,romanian deadlift,romanian deadlifts', 'Nordic curl': 'nordic,nordics,nordic curls', 'Lying leg curl': 'leg curl,leg curls', 'Single-leg bent-knee calf raise': 'calf raise,calf raises', 'Tibialis raise': 'tibialis raises', 'Wall HSPU': 'hspu,handstand push up,handstand push ups,wall handstand push ups', 'Front lever holds': 'front lever,front lever hold', 'Tuck planche pyramid': 'planche,tuck planche', 'Planche lean': 'planche leans', 'Floor L-sit': 'l sit,l sits,l sit hold', 'Hollow body hold to failure': 'hollow body,hollow body hold,hollow hold', 'Toes-to-bar': 'toes to bar', 'Dead hang, near max': 'dead hang,hang', 'One-arm hang': 'one arm hang', 'Free handstand: accumulation': 'handstand,handstands,free handstand,freestanding handstand,atr', 'One-arm holds: leg shapes': 'one arm handstand,oahs', 'One-arm assisted hold': 'assisted one arm handstand,fingertip one arm handstand', 'OAP singles, strict': 'one arm pull up,one arm pull ups,oap', 'Bridge hold': 'bridge,bridges', 'Macaco: two hands': 'macaco,macacos', 'Aú de frente: linked': 'au de frente', 'Juggling: 5-ball flash session': 'juggling,5 ball juggling', 'Jefferson curl': 'jefferson curls', 'Locomotion circuit': 'locomotion' })
+  .forEach(([n, l]) => l.split(',').forEach(k => { if (PMC.vof(n)) AL[k] = n; }));
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+let EX = null;
+const known = s => { if (!EX) { EX = {}; Object.keys(PMC.X).forEach(n => EX[norm(n)] = n); } const k = norm(s.replace(/\([^)]*\)/g, '')), h = norm(s.split(/[,;(]/)[0]); return EX[norm(s)] || AL[k] || EX[k] || AL[h] || EX[h] || null; };
+// one line = one exercise when it has sets, reps, seconds or minutes. Anything else stays a note.
+function parse(text) {
+  return String(text || '').split(/\n/).map(l => l.replace(/^\s*(?:[-•*–]|\d+[.)])\s+/, '').trim()).filter(Boolean).slice(0, 60).map(t => {
+    let m = t.match(/(\d{1,2})\s*(?:sets?|séries|series)?\s*(?:x|×|\*|\bof\b|\bde\b)\s*(\d{1,4})(?:\s*[-–]\s*(\d{1,4}))?\s*(seconds?|secs?|s|minutes?|mins?|min|m(?!\w))?(?![\w])/i);
+    const kgm = t.match(/([-–]\s*)?(\d{1,3}(?:[.,]\d{1,2})?)\s*kg\b/i), kg = kgm && !kgm[1] ? +kgm[2].replace(',', '.') : null;
+    const cut = (i, n) => { const a = t.slice(0, i).replace(/[\s:,;.@·–-]+$/, '').trim(); return a || t.slice(i + n).replace(/^[\s:,;.·–-]+/, '').replace(/(?:@|at|à|with)?\s*\d+(?:[.,]\d+)?\s*kg.*$/i, '').replace(/^(?:reps?|per side|each)\b[\s:,]*/i, '').trim(); };
+    if (m && +m[1] && +m[2]) { const u = (m[4] || '').toLowerCase(), v = m[3] ? +m[3] : +m[2], name = cut(m.index, m[0].length) || t; const x = known(name); return { t, n: name.slice(0, 80), x, sets: +m[1], reps: u ? null : v, sec: /^s/.test(u) ? v : /^m(in|$)/.test(u) ? v * 60 : null, kg }; }
+    m = t.match(/(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?\s*(minutes?|mins?|min|seconds?|secs?|s)(?![\w])/i);
+    if (m) { const v = +(m[2] || m[1]), name = cut(m.index, m[0].length) || t; return { t, n: name.slice(0, 80), x: known(name), sets: null, reps: null, sec: /^m/i.test(m[3]) ? v * 60 : v, kg }; }
+    return { t, note: true };
+  });
+}
+const dose = i => [i.sets ? i.sets + ' × ' + (i.reps != null ? i.reps : fmtT(i.sec || 0)) : i.sec ? fmtT(i.sec) : '', i.kg != null ? i.kg + ' kg' : ''].filter(Boolean).join(' · ');
+const AZ = { push: 'push', pull: 'pull', wrist: 'wrist', legs: 'legs', core: 'core' };
+const areasOf = items => { const A = new Set(); items.forEach(i => { if (!i.x) return; const v = PMC.vof(i.x); if (v.kind === 'mob' || v.kind === 'prep') { A.add('hips'); return; } rowAreas(['', i.x, [], '', v.kind === 'skill' && v.regions.includes('wrist') ? 'HS' : '']).forEach(a => A.add(a)); }); return [...A]; };
+// the rest of the app reads self-made work through these two
+function events() {
+  return all().flatMap(w => {
+    const items = w.items.filter(i => !i.note), base = { type: 'exercise', own: w.id, k: KEY(w.d), code: 'MY', d: w.d <= today() ? w.d : null, week: null, cycle: null, day: null, rx: '', planned: null, r: null, origin: null, pain: false, partial: false, deload: false, test: false, restricted: false, dur: null, t: w.at || 0 };
+    if (!items.length) return [Object.assign({}, base, { id: 'my|' + w.id, name: w.n, v: null, sets: null, setList: [], hold: null, res: w.min ? w.min + ' min' : '', whole: true })];
+    return items.map((i, j) => { const v = i.x ? PMC.vof(i.x) : null; return Object.assign({}, base, { id: 'my|' + w.id + '|' + j, name: i.x || i.n, v, sets: i.sets, setList: i.sets && i.reps != null ? Array.from({ length: i.sets }, (_, q) => ({ i: q + 1, done: true, kind: 'work', kg: i.kg, reps: i.reps })) : [], hold: v && v.kind === 'iso' && i.sec ? i.sec * (i.sets || 1) : null, res: dose(i) }); });
+  });
+}
+const rows = () => all().flatMap(w => { const it = w.items.filter(i => !i.note), z = (w.a || []).map(a => AZ[a]).filter(Boolean), t = parseISO(w.d).getTime() + 432e5; return (it.length ? it : [{ n: w.n, x: null }]).map(i => ({ date: w.d, k: KEY(w.d), l: S.logs[KEY(w.d)], code: 'MY', r: null, t, e: { r: null, res: it.length ? dose(i) : w.min ? w.min + ' min' : 'done', pain: false, t, osName: i.x || i.n, osZones: i.x ? [...rowAreas(['', i.x, [], '', (PMC.vof(i.x) || {}).kind === 'skill' ? 'HS' : ''])] : z } })); });
+// extra load for the same-area check, by calendar day, so paused and travel days count too
+function load(w, di, F, why) {
+  const d0 = iso(dateOf(w, di));
+  [[0, 1, 'today'], [1, 1, 'yesterday'], [2, .5, '2 days ago']].forEach(([back, k, l]) => on(PMC.shift(d0, -back)).forEach(o => { if (back === 0 && o.prog) return; const p = (o.e === 'hard' ? 2 : o.e === 'mod' ? 1 : 0) * k * ((+o.min || 0) >= 75 ? 1.5 : 1); if (p) (o.a || []).forEach(a => { F[a] = (F[a] || 0) + p; (why[a] = why[a] || []).push(`${o.n} (${l})`); }); }));
+}
+/* ---- screen ---- */
+const viewDate = () => { const d = V.tab !== 'today' ? today() : V.tv && TV ? TV.ds : V.rest || iso(dateOf(V.week, V.dayIdx)); return d > today() ? today() : d; };
+const progDay = d => { const p = posOfDate(parseISO(d)); return p && p.week && p.dayIdx < 6 ? p : null; };
+const logged = d => { const p = progDay(d), lg = p && getLog(p.week, DAYKEYS[p.dayIdx]); return !!lg && Object.keys(lg.entries || {}).some(k => !RECAP_SKIP.test(k)); };
+const EMPTY = d => ({ id: null, d, n: '', min: '', e: 'mod', a: null, text: '', prog: null });
+const save0 = () => { if (V.pmMy && !V.pmMy.id) commit(h => { h.C().myDraft = V.pmMy && (V.pmMy.text || V.pmMy.n) ? V.pmMy : null; }); };
+const pull = () => { const F = V.pmMy; if (!F || !document.getElementById('pmy-t')) return F; const g = i => document.getElementById(i).value; F.n = g('pmy-n'); F.text = g('pmy-t'); F.min = g('pmy-min'); F.d = g('pmy-d') || F.d; return F; };
+function preview(F) {
+  const L = parse(F.text), ex = L.filter(i => !i.note), notes = L.length - ex.length; if (!L.length) return '<p class="mut pm-s">Your exercises show here as you write.</p>';
+  return `<p class="pm-s"><b>${ex.length} exercise${ex.length === 1 ? '' : 's'} found</b>${notes ? ` · ${notes} line${notes === 1 ? '' : 's'} kept as a note` : ''}</p>${ex.length ? `<ul class="pm-list">${ex.map(i => { const bl = PMC.blockInfo(i.x || i.n); return `<li>${esc(i.n)} · <span class="num">${esc(dose(i))}</span>${i.x && norm(i.x) !== norm(i.n) ? `<br><span class="mut pm-s">Counts as ${esc(i.x)}</span>` : ''}${bl ? `<br><span class="pm-why" style="display:inline">Uses your protected ${esc(PMC.REG[bl.region].toLowerCase())}</span>` : ''}</li>`; }).join('')}</ul>` : ''}`;
+}
+const areaNow = F => F.a || areasOf(parse(F.text)), progNow = F => { const p = progDay(F.d); return !!p && (F.prog == null ? !logged(F.d) : F.prog); };
+function live(F) {
+  const p = progDay(F.d), A = new Set(areaNow(F));
+  return `${preview(F)}<div class="pm-s"><b>Areas worked</b></div><div class="pm-row">${OT_AREAS.map(([k, l]) => `<button type="button" class="chip ${A.has(k) ? 'on' : ''}" data-pmc="my-a" data-v="${k}" aria-pressed="${A.has(k)}">${l}</button>`).join('')}</div>${p ? `<label class="pm-c"><input type="checkbox" data-pmc="my-p" ${progNow(F) ? 'checked' : ''}> Count as my program session for ${DAYSHORT[p.dayIdx]}, week ${p.week}</label>` : '<p class="mut pm-s">No program session on this date. It still counts in your training days, streak and history.</p>'}`;
+}
+function form() {
+  const F = V.pmMy;
+  return card(F.id ? 'Edit my workout' : 'My own workout', `<label class="pm-f">Name<input type="text" id="pmy-n" maxlength="80" list="pmy-l" placeholder="e.g. Easy handstand + pull day" value="${esc(F.n)}"></label><datalist id="pmy-l">${Object.keys(OT_PRESETS).map(k => `<option value="${esc(k)}">`).join('')}</datalist>
+  <div class="pm-3" style="grid-template-columns:1fr 1fr"><label class="pm-f">Date<input type="date" id="pmy-d" data-pmc="my-d" max="${today()}" value="${F.d}"></label><label class="pm-f">Minutes<input type="text" inputmode="numeric" id="pmy-min" data-pmc="my-s" value="${esc(F.min)}"></label></div>
+  <label class="pm-f">What did you do? One exercise per line<textarea id="pmy-t" data-pmc="my-s" rows="7" maxlength="6000" placeholder="Handstand 5 x 30s&#10;Pull-ups 4 x 5 @ 10kg&#10;Squat 3 x 5 @ 60kg&#10;Stretching 10 min&#10;Felt good, nose still a bit blocked">${esc(F.text)}</textarea></label>
+  <div class="pm-s"><b>Effort</b></div><div class="pm-row">${OT_EFF.map(([k, l]) => b('my-e', l, { v: k }, 'chip ' + (F.e === k ? 'on' : ''))).join('')}</div><div id="pmy-live" aria-live="polite">${live(F)}</div>
+  <div class="pm-row">${b('my-save', F.id ? 'Save changes' : 'Save workout', null, 'btn')}${b('my-x', 'Cancel', null, 'btn ghost')}</div>`, null, 'id="pm-my"');
+}
+const item = (w, long) => `<div class="pm-item"><b>${esc(w.n)}</b> <span class="mut pm-s">${long ? fmD(w.d) + ' · ' : ''}${esc((OT_EFF.find(e => e[0] === w.e) || ['', ''])[1])}${w.min ? ' · ' + w.min + ' min' : ''}${w.prog && progDay(w.d) ? ' · program session' : ''}</span><details><summary>${w.items.filter(i => !i.note).length} exercises</summary><ul class="pm-list">${w.items.map(i => `<li>${esc(i.t)}</li>`).join('')}</ul><div class="pm-row">${b('my-ed', 'Edit', { d: w.d, id: w.id })}${b('my-re', 'Do it again', { d: w.d, id: w.id })}${b('my-del', 'Delete', { d: w.d, id: w.id })}</div></details></div>`;
+const undo = () => V.pmMyU ? `<p class="pm-s">Workout deleted. ${b('my-un', 'Undo')}</p>` : '';
+function section(where) {
+  if (V.pmMy) return form();
+  const d = viewDate(), L = where === 'all' ? all().reverse() : on(d).map(w => Object.assign({ d }, w)), dr = C().myDraft;
+  if (where !== 'all' && !L.length) return `<div class="pm-row" style="margin:4px 0 12px">${b('my-new', dr ? 'Continue my workout note' : '+ Add my own workout', null, 'btn ghost')}</div>${undo()}`;
+  const N = V.pmMyAll ? L : L.slice(0, 5);
+  return card('My workouts', `${where === 'all' && !L.length ? '<p class="mut pm-s">Write any workout you did yourself. It counts in your training days, streak, weekly recap and history.</p>' : N.map(w => item(w, where === 'all')).join('')}${where === 'all' && L.length > 5 ? b('my-all', V.pmMyAll ? 'Show fewer' : `Show all ${L.length}`) : ''}${undo()}<div class="pm-row">${b('my-new', dr ? 'Continue my workout note' : '+ Add my own workout', null, 'btn')}</div>`);
+}
+const show = () => { redraw(); const e = document.getElementById('pm-my'); if (e) e.scrollIntoView({ block: 'start' }); };
+H['my-new'] = () => { const dr = C().myDraft; V.pmMy = dr ? Object.assign(EMPTY(viewDate()), dr, dr.d > today() ? { d: today() } : {}) : EMPTY(viewDate()); PMC.backGuard(); show(); };
+H['my-x'] = () => { const F = V.pmMy; V.pmMy = null; if (F && !F.id && C().myDraft) commit(h => { h.C().myDraft = null; }); redraw(); };
+const paint = () => { const e = document.getElementById('pmy-live'); if (e && V.pmMy) e.innerHTML = live(V.pmMy); };
+document.addEventListener('input', ev => { if (ev.target.id === 'pmy-t') { pull(); paint(); } });
+HC['my-s'] = () => { pull(); save0(); };
+HC['my-d'] = () => { const F = pull(); if (F.d > today()) F.d = today(); F.prog = null; paint(); save0(); };
+HC['my-p'] = el => { pull().prog = el.checked; };
+H['my-a'] = (el, d) => { const F = pull(), s = new Set(areaNow(F)); s.has(d.v) ? s.delete(d.v) : s.add(d.v); F.a = [...s]; paint(); };
+H['my-e'] = (el, d) => { pull().e = d.v; el.parentNode.querySelectorAll('[data-pmc="my-e"]').forEach(x => x.classList.toggle('on', x === el)); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && V.pmMy && document.getElementById('pmy-t')) { pull(); save0(); } });
+const put = (h, d, w) => { const k = KEY(d), lg = h.S.logs[k] || (h.S.logs[k] = { v: 5, my: true, entries: {}, mine: [] }); lg.mine = lg.mine.filter(x => x.id !== w.id).concat([w]).sort((a, z) => a.at - z.at); };
+const cutW = (h, d, id) => { const k = KEY(d), lg = h.S.logs[k]; if (!lg) return; lg.mine = lg.mine.filter(x => x.id !== id); if (!lg.mine.length) delete h.S.logs[k]; };
+H['my-save'] = () => {
+  const F = pull(), items = parse(F.text), min = PMC.num(F.min); if (!F.n.trim() && !items.length) return toast('Write a name or at least one exercise');
+  if (F.min && (!Number.isFinite(min) || min < 1 || min > 600)) return toast('Check the minutes'); if (F.d > today()) return toast('Choose today or an earlier day');
+  const old = F.id && F.d0, w = { id: F.id || 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n: F.n.trim() || 'My workout', min: min ? Math.round(min) : null, e: F.e, a: areaNow(F), items, prog: progNow(F), at: F.at || Date.now() };
+  if (commit(h => { if (old && old !== F.d) cutW(h, old, w.id); put(h, F.d, w); if (!F.id) h.C().myDraft = null; }, ['log-' + KEY(F.d)].concat(old && old !== F.d ? ['log-' + KEY(old)] : []))) { V.pmMy = null; V.pmMyU = null; toast('Workout saved'); redraw(); const c = document.querySelector('.pm-item'); if (c) c.closest('section').scrollIntoView({ block: 'center' }); }
+};
+const get = d => on(d.d).find(x => x.id === d.id), toForm = (w, x) => Object.assign(EMPTY(x.d), { n: w.n, min: w.min || '', e: w.e, a: w.a, text: w.items.map(i => i.t).join('\n') }, x);
+H['my-ed'] = (el, d) => { const w = get(d); if (w) { V.pmMy = toForm(w, { id: w.id, d: d.d, d0: d.d, prog: w.prog, at: w.at }); PMC.backGuard(); show(); } };
+H['my-re'] = (el, d) => { const w = get(d); if (w) { V.pmMy = toForm(w, { d: today() }); PMC.backGuard(); show(); } };
+H['my-del'] = (el, d) => { const w = get(d); if (w && commit(h => cutW(h, d.d, d.id), ['log-' + KEY(d.d)])) { V.pmMyU = { d: d.d, w }; redraw(); } };
+H['my-un'] = () => { const u = V.pmMyU; if (u && commit(h => put(h, u.d, u.w), ['log-' + KEY(u.d)])) { V.pmMyU = null; redraw(); } };
+H['my-all'] = () => { V.pmMyAll = !V.pmMyAll; redraw(); };
+H['my-go'] = (el, d) => { const w = all().find(x => x.id === d.id); if (!w) return; V.pmSee = null; PMC.sheet(); V.tab = 'progress'; V.pmMy = toForm(w, { id: w.id, d: w.d, d0: w.d, prog: w.prog, at: w.at }); show(); };
+const close = () => { if (V.pmMy) { pull(); save0(); V.pmMy = null; redraw(); } };   // Back or Escape keeps a new note as a draft
+window.addEventListener('popstate', close); document.addEventListener('keydown', ev => { if (ev.key === 'Escape') close(); });
+Object.assign(PMC, { my: { on, all, parse, known, events, rows, load, section, progDay, KEY } });
 })();
 
 /* glue: names shared with the existing Skill Studio, reset and import rules */
@@ -3133,14 +3241,14 @@ function tvHead(){
     const m = mondayOf(parseISO(V.tv)), D = Array.from({ length: 7 }, (_, i) => { const d = new Date(m); d.setDate(d.getDate() + i); return iso(d); });
     let h = `<div class="top"><div class="wk-title"><small>Travel · no gym needed · doesn't change the program</small>Travel workouts</div><div class="wk-nav"><button class="btn ghost" data-act="trn-open">In transit</button><button class="btn ghost" data-act="tv-exit">Program</button></div></div>`;
     h += `<div class="days" role="tablist">` + D.map(s => { const d = parseISO(s), i = (d.getDay() + 6) % 7, lg = S.logs[(cycN() > 1 ? 'c' + cycN() + '-' : '') + 'tv-' + s], n = lg ? Object.keys(lg.entries || {}).filter(k => /^T[A-Z]$/.test(k)).length : 0;
-      return `<button class="day ${s === V.tv ? 'sel' : ''} ${s === today ? 'today' : ''}" data-act="tv-day" data-d="${s}" role="tab" aria-selected="${s === V.tv}">${n ? '<em class="dot"></em>' : ''}<b>${DAYSHORT[i]}</b><span>${d.getDate()}/${d.getMonth() + 1}</span></button>`; }).join('') + '</div>';
+      return `<button class="day ${s === V.tv ? 'sel' : ''} ${s === today ? 'today' : ''}" data-act="tv-day" data-d="${s}" role="tab" aria-selected="${s === V.tv}">${n || PMC.my.on(s).length ? '<em class="dot"></em>' : ''}<b>${DAYSHORT[i]}</b><span>${d.getDate()}/${d.getMonth() + 1}</span></button>`; }).join('') + '</div>';
     h += `<div class="mut" style="font-size:12.5px;margin:0 0 10px">Hotel-room or hotel-gym sessions, 20 to 60 min, following the same weekly focus as your program. Use them any day you travel; they don't change your levels or the program weeks. For a longer trip with dates, use Settings → Travel mode.</div>`;
     return h;
   }
   const P = pausedMons(), D = tvDays();
   let h = `<div class="top"><div class="wk-title"><small>Travel · ${esc(f(t.from))} – ${esc(f(t.to))}${P.length ? ' · program paused' : ''}</small>Hotel sessions</div><div class="wk-nav"><button class="btn ghost" data-act="trn-open">In transit</button><button class="btn ghost" data-act="tv-exit">Program</button></div></div>`;
   h += `<div class="days" role="tablist" style="${D.length > 7 ? 'grid-template-columns:repeat(7,1fr);row-gap:6px' : ''}">` + D.map(s => { const d = parseISO(s), i = (d.getDay() + 6) % 7, lg = S.logs[(cycN() > 1 ? 'c' + cycN() + '-' : '') + 'tv-' + s], n = lg ? Object.keys(lg.entries || {}).filter(k => /^T[A-Z]$/.test(k)).length : 0;
-    return `<button class="day ${s === V.tv ? 'sel' : ''} ${s === today ? 'today' : ''}" data-act="tv-day" data-d="${s}" role="tab" aria-selected="${s === V.tv}">${n ? '<em class="dot"></em>' : ''}<b>${DAYSHORT[i]}</b><span>${d.getDate()}/${d.getMonth() + 1}</span></button>`; }).join('') + '</div>';
+    return `<button class="day ${s === V.tv ? 'sel' : ''} ${s === today ? 'today' : ''}" data-act="tv-day" data-d="${s}" role="tab" aria-selected="${s === V.tv}">${n || PMC.my.on(s).length ? '<em class="dot"></em>' : ''}<b>${DAYSHORT[i]}</b><span>${d.getDate()}/${d.getMonth() + 1}</span></button>`; }).join('') + '</div>';
   if (P.length) { const nx = new Date(parseISO(P[P.length - 1])); nx.setDate(nx.getDate() + 7); const z = posOfDate(nx); h += `<div class="mut" style="font-size:12.5px;margin:0 0 10px">The program is paused for ${P.length === 1 ? 'this week' : P.length + ' weeks'}${z && !z.tv ? `: week ${z.week} starts ${esc(nx.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }))}` : ''}. Hotel sessions don't change your levels.</div>`; }
   return h;
 }
@@ -3401,9 +3509,9 @@ function renderToday(){
   const ph = phaseOf(w);
   let h = '';
   if (V.trn) return trnPage();
-  if (!TV && V.rest) return restPage();
+  if (!TV && V.rest) return restPage() + PMC.my.section('day');
   h += apkWelcome();
-  if (TV) h += tvHead(); else {
+  if (TV) h += tvHead() + PMC.my.section('day'); else {
   h += `<div class="top"><div class="wk-title"><small>${focusOn() ? 'Focus block' : 'Cycle ' + cycN()} · ${esc(ph.name)} · ${esc(ph.title)}</small>Week ${w}</div>
     <div class="wk-nav"><button class="btn ghost" data-act="tv-free" title="Hotel-room workouts for travel days">Travel</button><button class="icon-btn" data-act="wk" data-d="-1" aria-label="Previous week" ${w<=wMin()?'disabled':''}>‹</button><button class="icon-btn" data-act="wk" data-d="1" aria-label="Next week" ${w>=12?'disabled':''}>›</button></div></div>`;
   h += '<div class="weeks" aria-hidden="true">' + Array.from({length:12}, (_,i) => i + 1 < wMin() ? '' : `<i class="${i+1===w?'cur':(i+1<pos.week?'done':'')} ${isDeload(i+1)||i===11?'dl':''}"></i>`).join('') + '</div>';
@@ -3411,9 +3519,9 @@ function renderToday(){
     const lg = getLog(w, k), sess = sessionOf(w, k);
     let dot = '';
     if (lg && sess) { const sp = shortPlan(w, k, lg), tot = sess.rows.filter(r => r[2].some(Boolean) && r[0] !== 'R' && !sp.skip.has(r[0])).length, n = Object.keys(lg.entries).filter(k => k !== 'EVE' && k !== 'DAY' && k !== 'XTR' && k !== 'FLX' && k !== 'PHB' && k !== 'TND' && k !== 'POS' && k !== 'WBK' && !/^RB-/.test(k) && !(lg.entries[k].ez && !lg.entries[k].r && !lg.entries[k].res && !(lg.entries[k].dr || []).length)).length; if (n) dot = `<em class="dot ${n >= tot ? '' : 'part'}"></em>`; }
-    const d = dateOf(w, i);
+    const d = dateOf(w, i), my = PMC.my.on(iso(d)); if (my.length && (!dot || my.some(x => x.prog))) dot = `<em class="dot ${my.some(x => x.prog) ? '' : 'part'}"></em>`;
     return `<button class="day ${i===di?'sel':''} ${w===pos.week&&i===pos.dayIdx&&!pos.before&&!pos.tv?'today':''}" data-act="day" data-i="${i}" role="tab" aria-selected="${i===di}">${dot}<b>${DAYSHORT[i]}</b><span>${d.getDate()}/${d.getMonth()+1}</span></button>`;
-  }).join('') + '</div>';
+  }).join('') + '</div>' + PMC.my.section('day');
   }
 
   if (!TV) { h += tvBanner() + (V.pmCyc ? PMC.cycleCard() : cycCard(pos)) + PMC.pinned();
@@ -3599,7 +3707,7 @@ function spark(m, ents){
 function renderProgress(){
   const bst = brStats();
   const ms = mdStats();
-  let h = PMC.cycleEntry() + cycProgress();
+  let h = PMC.my.section('all') + PMC.cycleEntry() + cycProgress();
   { const tp = todayPos(), rw = tp.before ? 1 : Math.min(12, tp.week); h += skillTree() + fold('pg-rec', 'Records wall', recordsWall(), '', true) + badgesCard() + milesCard() + fold('pg-recap', 'Week ' + rw + ' recap', recapCard(rw), '', false); }
   if (!hidden('breath')) h += fold('pg-breath', 'Breathwork', `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div class="mut" style="font-size:13px">${bst.streak}-day streak · ${bst.sess} sessions · BOLT ${bst.lastB ? bst.lastB.v + 's' : 'not tested yet'}</div><button class="btn ghost" data-act="bprog">Details</button></div>`, bst.streak + '-day streak', false);
   if (!hidden('mind')) h += fold('pg-mind', 'Meditation', `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div class="mut" style="font-size:13px">${ms.streak}-day streak · ${ms.n} practices done · ${ms.j} journal entr${ms.j === 1 ? 'y' : 'ies'}</div><button class="btn ghost" data-act="mview" data-v="today">Open</button></div>`, ms.streak + '-day streak', false);
@@ -5794,17 +5902,17 @@ function wmRender(){
 /* ---------- weekly recap ---------- */
 function recapData(w){
   const pos = todayPos(), days = [], c = cycN();
-  let sess = 0, xtr = 0;
-  DAYKEYS.forEach((dk, di) => { const lg = getLog(w, dk), n = lg ? Object.keys(lg.entries || {}).filter(k => !RECAP_SKIP.test(k)).length : 0, x = lg && lg.entries && (lg.entries.XTR || lg.entries.FLX); days.push(n > 0 ? 2 : x ? 1 : 0); if (n > 0 && di < 6) sess++; if (x) xtr++; });
+  let sess = 0, xtr = 0, own = 0;
+  DAYKEYS.forEach((dk, di) => { const lg = getLog(w, dk), n = lg ? Object.keys(lg.entries || {}).filter(k => !RECAP_SKIP.test(k)).length : 0, x = lg && lg.entries && (lg.entries.XTR || lg.entries.FLX); const my = PMC.my.on(iso(dateOf(w, di))), pr = di < 6 && my.some(m => m.prog); own += my.length; days.push(n > 0 || pr ? 2 : x || my.length ? 1 : 0); if ((n > 0 || pr) && di < 6) sess++; if (x) xtr++; });
   const d0 = iso(dateOf(w, 0)), d6 = iso(dateOf(w, 6)), inW = d => d >= d0 && d <= d6;
   const holds = (S.profile.holds || []).filter(x => inW(x.d)), hold = holds.reduce((a, x) => a + x.v, 0);
   const recs = [];
   S.metrics.entries.filter(x => inW(x.d)).forEach(x => { const m = METRICS.find(y => y.k === x.k); if (!m || m.flat) return; const b = mBest(x.k, x.t || 1); if (b != null && (m.lower ? +x.v < b : +x.v > b)) recs.push(m.n + ': ' + x.v + (m.u === 's' ? 's' : ' ' + m.u)); });
   HOLDK.forEach(([k, l]) => { const W = holds.filter(x => x.k === k); if (!W.length) return; const b = Math.max(...W.map(x => x.v)), prior = (S.profile.holds || []).filter(x => x.k === k && x.d < d0); if (prior.length && b > Math.max(...prior.map(x => x.v))) recs.push(l + ' hold: ' + b + 's'); });
   let streak = 0; const today = new Date();
-  for (let i = 0; i < 400; i++) { const d = new Date(today); d.setDate(d.getDate() - i); const p = posOfDate(d); if (!p) break; if (p.rest) continue; const lg = p.tv ? S.logs[(cycN() > 1 ? 'c' + cycN() + '-' : '') + 'tv-' + p.tv] : getLog(p.week, DAYKEYS[p.dayIdx]); const any = lg && Object.keys(lg.entries || {}).length; if (any) streak++; else if (i > 0 && p.dayIdx !== 6) break; }
+  for (let i = 0; i < 400; i++) { const d = new Date(today); d.setDate(d.getDate() - i); const p = posOfDate(d); if (!p) break; if (p.rest && !PMC.my.on(iso(d)).length) continue; const lg = p.tv ? S.logs[(cycN() > 1 ? 'c' + cycN() + '-' : '') + 'tv-' + p.tv] : getLog(p.week, DAYKEYS[p.dayIdx]); const any = (lg && Object.keys(lg.entries || {}).length) || PMC.my.on(iso(d)).length; if (any) streak++; else if (i > 0 && p.dayIdx !== 6) break; }
   const q = (S.profile.quests || {})['c' + c + 'w' + w];
-  return { w, c, days, sess, xtr, hold, recs, streak, quest: q === 'done' ? questOf(w)[0] : '', pst: PST_LBL[pstCur()], ph: phaseOf(w).name, d0, d6 };
+  return { w, c, days, sess, xtr, own, hold, recs, streak, quest: q === 'done' ? questOf(w)[0] : '', pst: PST_LBL[pstCur()], ph: phaseOf(w).name, d0, d6 };
 }
 function posOfDate(d){ const st = parseISO(S.profile.startDate), t = parseISO(iso(d)); let diff = Math.floor((t - st) / 864e5); if (diff < 0) return null; const z = pzOf(t); if (z.inP) return z.inR ? { rest: iso(t), week: 0, dayIdx: diff % 7 } : { tv: iso(t), week: 0, dayIdx: diff % 7 }; diff -= 7 * z.n; const week = Math.floor(diff / 7) + 1; return week > 12 ? null : { week, dayIdx: diff % 7 }; }
 function recapCard(w){
@@ -5813,7 +5921,7 @@ function recapCard(w){
   return `<div class="rc-card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div class="rc-eb">Project Mastery</div><div class="rc-t">Week ${w} recap</div></div><div class="rc-d">${fm(R.d0)} – ${fm(R.d6)}<br>${esc(R.ph)}</div></div>
     <div class="rc-grid">${stat(R.sess + '/6', 'sessions done', '#5fbf86')}${stat(fmtT(Math.round(R.hold)), 'timed holds', '#e7c457')}${stat(R.recs.length, R.recs.length === 1 ? 'new record' : 'new records', '#e7c457')}${stat(R.streak, 'day streak', '#76a3d8')}</div>
     <div class="rc-eb2">Days</div><div class="rc-days">${R.days.map((v, i) => `<div><i class="${v === 2 ? 'ok' : v === 1 ? 'x' : ''}"></i><span>${DAYSHORT[i][0]}</span></div>`).join('')}</div>
-    <div class="rc-eb2">This week</div><div class="rc-l">${[...R.recs.map(x => 'New record · ' + x), R.xtr ? R.xtr + ' extra practice day' + (R.xtr > 1 ? 's' : '') : '', R.quest ? 'Side quest done · ' + R.quest : '', 'Pistol stage · ' + R.pst].filter(Boolean).map(esc).join('<br>')}</div>
+    <div class="rc-eb2">This week</div><div class="rc-l">${[...R.recs.map(x => 'New record · ' + x), R.own ? R.own + (R.own > 1 ? ' workouts of your own' : ' workout of your own') : '', R.xtr ? R.xtr + ' extra practice day' + (R.xtr > 1 ? 's' : '') : '', R.quest ? 'Side quest done · ' + R.quest : '', 'Pistol stage · ' + R.pst].filter(Boolean).map(esc).join('<br>')}</div>
     <button class="btn" data-act="rc-save" data-w="${w}" style="margin-top:14px">Save image</button></div>`;
 }
 function recapImage(w){
@@ -6241,6 +6349,7 @@ function otFatigue(w, di){
       xtrAreas(done).forEach(a => { F[a] = (F[a] || 0) + pts; (why[a] = why[a] || []).push('Extra practice' + (e === 'easy' ? '' : ', ' + (e === 'mod' ? 'moderate' : 'hard')) + (back === 1 ? ' (yesterday)' : ' (2 days ago)')); });
     }
   });
+  PMC.my.load(w, di, F, why);
   return { F, why };
 }
 function rowAreas(row){

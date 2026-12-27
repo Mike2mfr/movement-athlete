@@ -111,6 +111,7 @@ function events() {
   });
   atts.forEach(a => { const id = 'att|' + a.id; if (seen.has(id)) return; seen.add(id); L.push({ type: 'attempt', id, a, skill: a.skill, d: a.d, n: +a.n || 0, ok: +a.ok || 0, best: a.best, side: a.side || 'Both', v: null, t: +a.id || 0, k: a.sessionId || null }); });
   (S.profile.holds || []).forEach(h => { const id = 'hold|' + h.t + '|' + h.k; if (seen.has(id)) return; seen.add(id); L.push({ type: 'hold', id, h, d: h.d, sec: +h.v || 0, v: null, t: h.t }); });
+  PMC.my.events().forEach(x => L.push(x));
   L.sort((a, b) => (a.d || '') < (b.d || '') ? -1 : (a.d || '') > (b.d || '') ? 1 : a.t - b.t);
   cache = { S, n: PMC.tick, L }; return L;
 }
