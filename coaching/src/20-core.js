@@ -86,6 +86,7 @@ function stamp(lg, w, dk) {
 }
 const setN = rx => { const m = String(rx || '').match(/^(\d+)\s?(?:sets?\s)?×\s?\d/); return m && !/%|\(|then|wave|TEST|collect/.test(rx) ? +m[1] : null; };
 const withN = (rx, n) => String(rx).replace(/^(\d+)(\s?)(sets?)?/, (m, a, sp, s) => n + sp + (s ? (n === 1 ? 'set' : 'sets') : ''));
+PMC.ladder = rx => { const m = String(rx || '').match(/^\d+ sets? · (\d+(?:-\d+)+)s$/); return m ? m[1].split('-').map(Number) : null; };
 const targetReps = rx => { const m = String(rx || '').match(/×\s?(\d+)(?!\d*\s?(?:s|min|m)\b)/); return m ? +m[1] : null; };
 
 function logMeta(k, lg) { const m = k.match(/^(?:c(\d+)-)?w(\d+)-(D\d)$/); return m ? { cycle: +(m[1] || 1), week: +m[2], day: m[3] } : { cycle: null, week: null, day: lg.day || null, travel: true }; }
@@ -105,7 +106,8 @@ function events() {
         const name = s.name || e.osName || null, v = name ? PMC.vof(clean(name)) : null, done = (s.sets || []).filter(q => q.done && q.kind !== 'warm');
         const sets = done.length ? done.length : s.sd ? s.sd : null, d = x.d || (e.t ? day(e.t) : lg.osDate) || null;
         const hs = v && v.kind === 'iso' ? workSecs(s.rx || '') * (/\/(side|arm|leg)/.test(s.rx || '') ? 2 : 1) : 0;
-        L.push({ type: 'exercise', id, k, code, name: name ? clean(name) : null, v, d: d && d <= today() ? d : null, week: M.week, cycle: M.cycle, day: M.day, rx: s.rx || '', planned: setN(s.rx), sets, setList: done, hold: hs && sets ? hs * sets : null, r: s.r === 'missed' ? 'miss' : s.r || null, origin: x.ratingOrigin || (s.r ? 'unknown' : null), res: s.res || '', pain: !!e.pain, partial: !!s.partial || s.seg !== 'main', deload: M.week ? isDeload(M.week) : false, test: M.week === 12 || /TEST/.test(s.rx || ''), restricted: !!x.restricted, dur: x.dur || null, t: +e.t || 0 });
+        const lad = hs && PMC.ladder(s.rx);
+        L.push({ type: 'exercise', id, k, code, name: name ? clean(name) : null, v, d: d && d <= today() ? d : null, week: M.week, cycle: M.cycle, day: M.day, rx: s.rx || '', planned: setN(s.rx), sets, setList: done, hold: lad && sets ? lad.slice(0, sets).reduce((a, x) => a + x, 0) : hs && sets ? hs * sets : null, r: s.r === 'missed' ? 'miss' : s.r || null, origin: x.ratingOrigin || (s.r ? 'unknown' : null), res: s.res || '', pain: !!e.pain, partial: !!s.partial || s.seg !== 'main', deload: M.week ? isDeload(M.week) : false, test: M.week === 12 || /TEST/.test(s.rx || ''), restricted: !!x.restricted, dur: x.dur || null, t: +e.t || 0 });
       });
     });
   });

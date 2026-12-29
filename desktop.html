@@ -750,6 +750,8 @@ const M = [
 ['prep','','','','wrist,shoulder','',['Lower prep','Upper prep','Bridge primer','Wrist prep (short)','Shoulder stretches + chest-to-wall straight & tuck','Side-bend warm-up','Press band warm-up: protraction punches + pike compression lifts']],
 ['work','gastroc','soleus','tibpost','calf,ankle','',['Standing calf raise (straight knee)','Single-leg standing calf raise on a step']],
 ['mob','','','','calf,ankle','',['Calf stretch: heel off a step']],
+['iso','gastroc,soleus','','tibpost','calf,ankle','',['Calf hold at the top: 60-45-30-15 ladder']],
+['iso','wristflex','handint','lats','shoulder,elbow,wrist','',['Two-arm hang: 60-45-30-15 ladder']],
 ];
 const X = {}, sp = s => s ? s.split(',') : [];
 M.forEach(([kind, p, s, t, r, skill, names], gi) => names.forEach(n => X[n] = { id: 'v' + gi + '-' + n.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), name: n, kind, primary: sp(p), secondary: sp(s), stab: sp(t), regions: sp(r), skill, src: ['PM', 'O'] }));
@@ -851,6 +853,7 @@ function stamp(lg, w, dk) {
 }
 const setN = rx => { const m = String(rx || '').match(/^(\d+)\s?(?:sets?\s)?×\s?\d/); return m && !/%|\(|then|wave|TEST|collect/.test(rx) ? +m[1] : null; };
 const withN = (rx, n) => String(rx).replace(/^(\d+)(\s?)(sets?)?/, (m, a, sp, s) => n + sp + (s ? (n === 1 ? 'set' : 'sets') : ''));
+PMC.ladder = rx => { const m = String(rx || '').match(/^\d+ sets? · (\d+(?:-\d+)+)s$/); return m ? m[1].split('-').map(Number) : null; };
 const targetReps = rx => { const m = String(rx || '').match(/×\s?(\d+)(?!\d*\s?(?:s|min|m)\b)/); return m ? +m[1] : null; };
 
 function logMeta(k, lg) { const m = k.match(/^(?:c(\d+)-)?w(\d+)-(D\d)$/); return m ? { cycle: +(m[1] || 1), week: +m[2], day: m[3] } : { cycle: null, week: null, day: lg.day || null, travel: true }; }
@@ -870,7 +873,8 @@ function events() {
         const name = s.name || e.osName || null, v = name ? PMC.vof(clean(name)) : null, done = (s.sets || []).filter(q => q.done && q.kind !== 'warm');
         const sets = done.length ? done.length : s.sd ? s.sd : null, d = x.d || (e.t ? day(e.t) : lg.osDate) || null;
         const hs = v && v.kind === 'iso' ? workSecs(s.rx || '') * (/\/(side|arm|leg)/.test(s.rx || '') ? 2 : 1) : 0;
-        L.push({ type: 'exercise', id, k, code, name: name ? clean(name) : null, v, d: d && d <= today() ? d : null, week: M.week, cycle: M.cycle, day: M.day, rx: s.rx || '', planned: setN(s.rx), sets, setList: done, hold: hs && sets ? hs * sets : null, r: s.r === 'missed' ? 'miss' : s.r || null, origin: x.ratingOrigin || (s.r ? 'unknown' : null), res: s.res || '', pain: !!e.pain, partial: !!s.partial || s.seg !== 'main', deload: M.week ? isDeload(M.week) : false, test: M.week === 12 || /TEST/.test(s.rx || ''), restricted: !!x.restricted, dur: x.dur || null, t: +e.t || 0 });
+        const lad = hs && PMC.ladder(s.rx);
+        L.push({ type: 'exercise', id, k, code, name: name ? clean(name) : null, v, d: d && d <= today() ? d : null, week: M.week, cycle: M.cycle, day: M.day, rx: s.rx || '', planned: setN(s.rx), sets, setList: done, hold: lad && sets ? lad.slice(0, sets).reduce((a, x) => a + x, 0) : hs && sets ? hs * sets : null, r: s.r === 'missed' ? 'miss' : s.r || null, origin: x.ratingOrigin || (s.r ? 'unknown' : null), res: s.res || '', pain: !!e.pain, partial: !!s.partial || s.seg !== 'main', deload: M.week ? isDeload(M.week) : false, test: M.week === 12 || /TEST/.test(s.rx || ''), restricted: !!x.restricted, dur: x.dur || null, t: +e.t || 0 });
       });
     });
   });
@@ -1709,7 +1713,7 @@ function cutPlan(w, dk, lg, budget) {
   const row = c => sess.rows.find(r => r[0] === c), prep = r => !r[2].some(Boolean) || /^A\d?$/.test(r[0]) || PREPC.includes(r[0]) || (PMC.vof(clean(r[1])) || {}).kind === 'prep', ok = r => r && !prep(r) && !z.skip.has(r[0]) && !worked(lg && lg.entries[r[0]]);
   const opt = sess.rows.filter(r => (/\(optional\)|optional/i.test(r[1] + ' ' + (r[2][(w - 1) % 4] || ''))) && !z.skip.has(r[0]) && !worked(lg && lg.entries[r[0]])).map(r => r[0]);
   for (const c of opt) { if (est() <= budget) break; om.push(c); z.skip.add(c); }
-  if (e) for (const c of ('CFS,' + e[0]).split(',')) { if (est() <= budget) break; const r = row(c); if (!ok(r) || isSkillRow(r)) continue; om.push(c); z.skip.add(c); }
+  if (e) for (const c of ('CFS,CFH,HL,' + e[0]).split(',')) { if (est() <= budget) break; const r = row(c); if (!ok(r) || isSkillRow(r)) continue; om.push(c); z.skip.add(c); }
   if (e) for (const c of (e[1] + ',CF1,CF2').split(',')) { if (est() <= budget) break; const r = row(c); if (!ok(r) || isSkillRow(r) || z.trim.has(c) || isDeload(w)) continue; tr.push(c); z.trim.add(c); }
   return { full, est: est(), om, tr, fits: est() <= budget };
 }
@@ -1932,7 +1936,7 @@ Object.assign(PMC, { my: { on, all, parse, known, events, rows, load, section, p
 (() => {
 const { commit, b, card, fmD, today, redraw, H, worked, events, num } = PMC;
 const FROM = '2027-01-04', DAYS = { D2: 'CF1', D4: 'F2', D6: 'CF2' };
-const STAND = 'Standing calf raise (straight knee)', SINGLE = 'Single-leg standing calf raise on a step', STRETCH = 'Calf stretch: heel off a step', BENT = /^Single-leg bent-knee calf raise/;
+const STAND = 'Standing calf raise (straight knee)', SINGLE = 'Single-leg standing calf raise on a step', STRETCH = 'Calf stretch: heel off a step', HOLD = 'Calf hold at the top: 60-45-30-15 ladder', HANG = 'Two-arm hang: 60-45-30-15 ladder', BENT = /^Single-leg bent-knee calf raise/;
 const cfg = () => Object.assign({ off: false, from: FROM }, S.profile.calf || {});
 const isRow = n => n === STAND || n === SINGLE || BENT.test(n);
 const TOP = { [STAND]: 12, [SINGLE]: 20 };
@@ -1947,7 +1951,7 @@ function phase(week, from) { return week === 12 ? 'test' : weeksBefore(week, fro
 const sets = (code, p) => p === 'full' ? { CF1: 4, F2: 3, CF2: 3 }[code] : 2;
 const REPS = { CF1: '8–12', F2: '12–15/leg', CF2: '12–20/leg' };
 const rxOf = (code, p) => p === 'test' && code !== 'CF2' ? '—' : `${sets(code, p)} sets × ${REPS[code]}`;
-const TEMPO = 'Lower for 2–3 s, pause 2 s at the bottom without bouncing, then rise as high as you can. ';
+const TEMPO = 'Lower for 2–3 s, pause 2 s at the bottom without bouncing, then rise as high as you can and squeeze for 1 s. ';
 const LOAD = { build: 'First two weeks: stop with 3 reps left. New calf work makes you very sore. ', deload: 'Deload: stop with 3–4 reps left. ', test: 'Test week: keep it easy. ', full: 'Leave 1–2 reps in every set but the last. ' };
 function note(code, p, home) {
   const last = p === 'full' ? 'Last set: when full reps stop, add 5–10 half-reps at the bottom. ' : '';
@@ -1956,14 +1960,23 @@ function note(code, p, home) {
   return `One foot on a step, knee straight, one hand on a wall. ${TEMPO}${LOAD[p]}${last}20 reps on every set: hold ${home ? 'a loaded backpack' : 'a dumbbell'}. Rest 60s`;
 }
 let mute = false;
+const ladderRx = x => x === 'test' ? '—' : x === 'deload' ? '2 sets · 30-15s' : '4 sets · 60-45-30-15s';
+// Wednesday has no pulling work, so the hang goes last there. Left out of the no-gym version, which has no bar.
+function applyHang(sess, week) {
+  const c = cfg(); if (!sess || mute || c.hangOff || sess.bw || (TV && week === TV.w && TV.dk === 'D3') || iso(dateOf(week, 2)) < c.from || sess.rows.some(r => r[0] === 'HL')) return sess;
+  const p0 = Math.floor((week - 1) / 4) * 4 + 1, rx = [0, 1, 2, 3].map(i => ladderRx(p0 + i === 12 ? 'test' : isDeload(p0 + i) ? 'deload' : 'full'));
+  return Object.assign({}, sess, { rows: sess.rows.concat([['HL', HANG, rx, 'Both hands on the bar, shoulders lightly active, no swing. One hold per number. Let go just before your grip gives out. Stop if the inside of the elbow hurts or a shoulder pinches. Rest 60s', 'STR', '']]) });
+}
 function apply(sess, week, dk) {
+  if (dk === 'D3') return applyHang(sess, week);
   const c = cfg(), code = DAYS[dk]; if (!sess || !code || mute || c.off || (TV && week === TV.w && dk === TV.dk)) return sess;
   if (iso(dateOf(week, DAYKEYS.indexOf(dk))) < c.from) return sess;
   if (sess.rows.some(r => r[0] === 'CFS')) return sess;
   const p0 = Math.floor((week - 1) / 4) * 4 + 1, wk = [0, 1, 2, 3].map(i => phase(p0 + i, c.from)), p = wk[(week - 1) % 4], home = !!sess.bw, rx = wk.map(x => rxOf(code, x));
   const st = ['CFS', STRETCH, wk.map(x => x === 'test' && dk !== 'D6' ? '—' : '2 sets × 60s/side'), 'Let one heel hang below the step. First set with the knee straight, second set with the knee bent. A strong stretch, no pain. No time now? Do it in the evening. Rest 15s', 'MOB', ''];
+  const hold = ['CFH', HOLD, wk.map(ladderRx), 'Up on the toes of both feet, heels as high as they go, knees straight, fingertips on a wall. One hold per number. Stop the hold when the heels start to drop. Too easy: hold a dumbbell, or do the 30 s and 15 s holds on one leg at a time. Rest 30s', 'STR', ''];
   const rows = sess.rows.slice(), at = t => rows.findIndex(t);
-  if (dk === 'D4') { const i = at(r => r[0] === 'F2' && BENT.test(r[1])); if (i < 0) return sess; rows.splice(i, 1, ['F2', rows[i][1], rx, note('F2', p, home), rows[i][4], rows[i][5]], st); }
+  if (dk === 'D4') { const i = at(r => r[0] === 'F2' && BENT.test(r[1])); if (i < 0) return sess; rows.splice(i, 1, ['F2', rows[i][1], rx, note('F2', p, home), rows[i][4], rows[i][5]], hold, st); }
   else {
     const row = [code, dk === 'D2' && !home ? STAND : SINGLE, dk === 'D2' && home ? wk.map(x => x === 'test' ? '—' : sets('CF1', x) + ' sets × 12–20/leg') : rx, note(dk === 'D2' && !home ? 'CF1' : 'CF2', p, home), 'STR', ''];
     let i = dk === 'D2' ? at(r => /tibialis/i.test(r[1])) : at(r => r[5] && String(r[5]).startsWith('routine:long')); if (i < 0) i = rows.length;
@@ -1976,8 +1989,9 @@ function apply(sess, week, dk) {
 // The 2-hour cap plans the original session exactly as before; calf work goes on top. Over the cap, only the stretch turns optional.
 function fit(fn, week, dk, lg, z) {
   let r; mute = true; PMC.tick++; try { r = fn(week, dk, lg, z); } finally { mute = false; PMC.tick++; }
-  const s = sessionOf(week, dk), back = new Set((lg && lg.shortAdd) || []); if (!s || !s.rows.some(x => x[0] === 'CFS')) return r;
-  if (r.on) { if (!back.has('CFS')) r.skip.add('CFS'); if (dk !== 'D4') r.trim.add(DAYS[dk]); return r; }
+  const s = sessionOf(week, dk), back = new Set((lg && lg.shortAdd) || []);
+  if (dk === 'D3') { if (r.on && !back.has('HL') && s && s.rows.some(x => x[0] === 'HL')) r.skip.add('HL'); return r; } if (!s || !s.rows.some(x => x[0] === 'CFS')) return r;
+  if (r.on) { ['CFS', 'CFH'].forEach(c => { if (!back.has(c)) r.skip.add(c); }); if (dk !== 'D4') r.trim.add(DAYS[dk]); return r; }
   if (dk === 'D4') { r.skip.delete('F2'); r.trim.delete('F2'); }
   if (!isDeload(week) && !back.has('CFS') && estSessionMin(week, dk, r) > FIT_MIN) { r.skip.add('CFS'); r.fit = true; }
   return r;
@@ -1990,6 +2004,10 @@ function tip(code, name, w, dk) {
   const L = x.setList.filter(s => s.reps != null), top = TOP[name] || 15, kg = L.map(s => s.kg).filter(v => v != null), up = L.length >= 2 && L.every(s => s.reps >= top) && !x.pain;
   return `<p class="pm-s"><b>Last time (${fmD(x.d)}):</b> ${kg.length ? Math.max(...kg) + ' kg × ' : ''}${L.map(s => s.reps).join(', ')}.${up ? ` You reached ${top} on every set: <b>add ${name === STAND ? '2.5–5' : '2.5'} kg.</b>` : ''}</p>`;
 }
+// one timer per step of the ladder
+const LAD = { [HOLD]: 30, [HANG]: 60 }, sh = n => esc(n.split(':')[0]);
+const timers = (name, rx) => { const L = PMC.ladder(rx), r = LAD[name]; return L && r ? `<div class="tm-row">${L.map(s => `<button class="chip tm" data-act="timer" data-s="${s}" data-l="${sh(name)}" data-k="work">⏱ ${fmtT(s)}</button>`).join('')}<button class="chip tm rest" data-act="timer" data-s="${r}" data-l="${sh(name)}" data-k="rest">Rest ${fmtT(r)}</button></div>` : ''; };
+const wm = (q, sd) => { const L = PMC.ladder(q.rx); return L && LAD[q.name] && sd < L.length ? `<div class="tm-row" style="justify-content:center"><button class="chip tm" data-act="timer" data-s="${L[sd]}" data-l="${sh(q.name)}" data-k="work">⏱ Hold ${sd + 1}: ${fmtT(L[sd])}</button></div>` : ''; };
 /* ---- monthly measurements: ordinary benchmarks, so they get the same history and charts ---- */
 const M = [['calfL', 'Calf, left', 'cm', 20, 70], ['calfR', 'Calf, right', 'cm', 20, 70], ['ktwL', 'Knee past toes, left', 'cm', 0, 30], ['ktwR', 'Knee past toes, right', 'cm', 0, 30], ['slcrL', 'Single-leg raises, left', 'reps', 0, 200], ['slcrR', 'Single-leg raises, right', 'reps', 0, 200]];
 const ents = k => (S.metrics.entries || []).filter(e => e.k === k).sort((x, y) => x.d < y.d ? -1 : x.d > y.d ? 1 : (x.t || 0) - (y.t || 0));
@@ -2007,7 +2025,8 @@ function progress() {
   if (V.pmCalf) h += form();
   else { h += `<dl class="pm-dl">${M.map(([k, n, u]) => `<dt>${n} (${u})</dt><dd>${change(k)}</dd>`).join('')}</dl><div class="pm-row">${b('cf-new', l ? 'Measure again' : 'Add first measurements', null, 'btn' + (due() ? '' : ' ghost'))}</div><p class="mut pm-s">${l ? 'Next: ' + fmD(PMC.shift(l, 28)) + '. ' : 'Measure once before you start, then every 4 weeks. '}Charts are under Benchmarks.</p>`; }
   h += `<div class="set-row"><span><b>Calf exercises in my program</b></span><div class="pm-row">${b('cf-on', 'On', { v: 1 }, 'chip ' + (c.off ? '' : 'on'))}${b('cf-on', 'Off', { v: 0 }, 'chip ' + (c.off ? 'on' : ''))}</div></div>`;
-  return card('Calves', h, ['KI', 'KA', 'LA'], 'id="pm-calf"');
+  h += `<div class="set-row"><span><b>Hanging ladder on Wednesday</b></span><div class="pm-row">${b('cf-hg', 'On', { v: 1 }, 'chip ' + (c.hangOff ? '' : 'on'))}${b('cf-hg', 'Off', { v: 0 }, 'chip ' + (c.hangOff ? 'on' : ''))}</div></div>`;
+  return card('Calves and holds', h, ['KI', 'KA', 'LA'], 'id="pm-calf"');
 }
 function remind() {
   const c = cfg(); if (V.pmCalf) return card('Calf measurements', form(), null, 'id="pm-calf"');
@@ -2019,6 +2038,7 @@ const save = f => commit(h => { const c = h.S.profile.calf = Object.assign({}, h
 H['cf-new'] = () => { V.pmCalf = true; PMC.backGuard(); redraw(); const e = document.getElementById('pm-calf'); if (e) e.scrollIntoView({ block: 'start' }); };
 H['cf-x'] = () => { V.pmCalf = false; redraw(); };
 H['cf-on'] = (el, d) => { if (save(c => { c.off = d.v === '0'; })) redraw(); };
+H['cf-hg'] = (el, d) => { if (save(c => { c.hangOff = d.v === '0'; })) redraw(); };
 H['cf-later'] = () => { if (save(c => { c.later = PMC.shift(today(), 7); })) redraw(); };
 H['cf-save'] = () => {
   const out = []; for (const [k, n, u, lo, hi] of M) { const v = num((document.getElementById('cf-' + k) || {}).value); if (v == null) continue; if (Number.isNaN(v) || v < lo || v > hi || (u === 'reps' && v % 1)) return toast('Check: ' + n); out.push([k, v]); }
@@ -2028,7 +2048,7 @@ H['cf-save'] = () => {
 };
 const close = () => { if (V.pmCalf) { V.pmCalf = false; redraw(); } };
 window.addEventListener('popstate', close); document.addEventListener('keydown', ev => { if (ev.key === 'Escape') close(); });
-Object.assign(PMC, { calf: { apply, fit, tip, progress, remind, isRow, cfg, phase, due, own: n => !cfg().off && isRow(n), METRICS: M.map(([k, n, u]) => ({ k, n, u })) } });
+Object.assign(PMC, { calf: { apply, fit, tip, timers, wm, progress, remind, isRow, cfg, phase, due, own: n => !cfg().off && isRow(n), METRICS: M.map(([k, n, u]) => ({ k, n, u })) } });
 })();
 
 /* glue: names shared with the existing Skill Studio, reset and import rules */
@@ -2674,7 +2694,7 @@ function restStretchMap(sess, dk){
   let i = 0;
   sess.rows.forEach(r => {
     const [code, , wk, note, cat] = r;
-    if (!wk.some(Boolean) || ['A','A2','R','PW','SB','BP','SO','WP','FL','BT','KU','MC','CF1','CF2'].includes(code) || /flare|b-twist|kip-up|macaco/i.test(r[1]) || cat === 'MOB' || restSecs(note) < 60) return;
+    if (!wk.some(Boolean) || ['A','A2','R','PW','SB','BP','SO','WP','FL','BT','KU','MC','CF1','CF2','HL'].includes(code) || /flare|b-twist|kip-up|macaco/i.test(r[1]) || cat === 'MOB' || restSecs(note) < 60) return;
     const g = code.match(/^([A-Z])\d$/);
     if (g && sess.rows.some(r2 => r2[0] !== code && r2[0].startsWith(g[1]) && /\d$/.test(r2[0]) && r2[4] === 'MOB')) return;
     if (i < L.length) map[code] = L[i++];
@@ -3753,7 +3773,7 @@ function renderToday(){
     if (dk === 'D4') h += pstChips(row);
     h += jgChips(row, code);
     h += cueLine(row) + dlBox(code, w, rx, row[1]) + shBox(row, w, rx);
-    const tm = timerSpec(rx, note), noteV = tm && tm.rest ? noRest(note) : note; if (tm) h += `<div class="tm-row">${tm.work ? `<button class="chip tm" data-act="timer" data-s="${tm.work}" data-l="${esc(name)}" data-k="work">⏱ ${fmtT(tm.work)}${tm.side ? ' / side' : ''}</button>` : ''}${tm.rest ? `<button class="chip tm rest" data-act="timer" data-s="${tm.rest}" data-l="${esc(name)}" data-k="rest">Rest ${fmtT(tm.rest)}</button>` : ''}</div>`;
+    const tm = timerSpec(rx, note), noteV = tm && tm.rest ? noRest(note) : note, cfT = PMC.calf.timers(name, rx); if (cfT) h += cfT; else if (tm) h += `<div class="tm-row">${tm.work ? `<button class="chip tm" data-act="timer" data-s="${tm.work}" data-l="${esc(name)}" data-k="work">⏱ ${fmtT(tm.work)}${tm.side ? ' / side' : ''}</button>` : ''}${tm.rest ? `<button class="chip tm rest" data-act="timer" data-s="${tm.rest}" data-l="${esc(name)}" data-k="rest">Rest ${fmtT(tm.rest)}</button>` : ''}</div>`;
     const hsR = off ? '' : hsRestOf(row, w, SP);
     if (hsR) { const k1 = once('hs:' + hsR); h += `<div class="rs-strip hs-strip"><span class="rs-ic" aria-hidden="true">⤒</span><span><b>Handstand in the rest${k1 ? ':' : ''}</b> ${k1 ? esc(hsR) + (RSM[code] ? ', then the stretch' : '') + '. Skip it before your last set if the legs need the full rest.' : 'as above.'}</span></div>`; }
     if (RSM[code] && !off) h += `<div class="rs-strip"><span class="rs-ic" aria-hidden="true">↻</span><span><b>Stretch in the rest:</b> ${esc(RSM[code][0])} · ${esc(RSM[code][1])}</span></div>`;
@@ -6003,7 +6023,7 @@ function wmRender(){
     <div class="wm-card"><div style="display:flex;gap:8px;align-items:center">${q.lbl ? `<span class="code">${esc(q.lbl)}</span>` : ''}${q.tags}</div><h2 class="wm-name">${esc(q.name)}</h2><div class="num wm-rx">${esc(q.rx)}</div>${q.note && (wmRest(q.rx, q.note) ? noRest(q.note) : q.note) ? `<p class="wm-note">${esc(wmRest(q.rx, q.note) ? noRest(q.note) : q.note)}</p>` : ''}${q.cue ? `<div class="cue"><span class="cue-l">Cue</span><span class="cue-t">“${esc(q.cue)}”</span></div>` : ''}${q.sh ? `<div class="rs-strip"><span class="rs-ic" aria-hidden="true">⇄</span><span><b>Random order:</b> ${q.sh.map((a, i) => 'set ' + (i + 1) + ': ' + a.map(esc).join(' → ')).join(' · ')}</span></div>` : ''}${q.dl ? `<div class="rs-strip"><span class="rs-ic" aria-hidden="true">≋</span><span><b>Vary each set:</b> ${q.dl.map((v, i) => 'set ' + (i + 1) + ' ' + esc(v)).join(' · ')}</span></div>` : ''}
       ${q.items ? `<div class="wm-rl" style="margin-top:6px">${q.items.map((d, j) => { if (d[3]) return `<div class="wm-ri" style="opacity:.55"><span class="check" aria-hidden="true">·</span><span>${esc(d[0])} <span class="mut">· already in today's prehab</span></span></div>`; const on = (e.dr || []).includes(j); return `<button class="wm-ri ${on ? 'on' : ''}" data-act="rt" data-c="${q.code}" data-i="${j}" aria-pressed="${on}"><span class="check ${on ? 'on' : ''}" aria-hidden="true">${on ? '✓' : ''}</span><span><b>${esc(d[0])}</b> <span class="mut">· ${esc(d[1])}</span>${d[2] ? `<br><span class="mut" style="font-size:12.5px">${esc(d[2])}</span>` : ''}</span></button>`; }).join('')}</div>` : `      <div class="wm-sets" role="group" aria-label="Sets">${Array.from({ length: n }, (_, j) => `<button class="wm-set ${j < sd ? 'ok' : j === sd ? 'cur' : ''}" data-act="wm-set" data-n="${j + 1}" aria-label="Set ${j + 1}${j < sd ? ', done' : ''}">${j + 1}</button>`).join('')}</div>`}
 </div>
-    ${q.items ? '' : wmRestBlock(q, sd, n)}
+    ${PMC.calf.wm(q, sd)}${q.items ? '' : wmRestBlock(q, sd, n)}
     <div class="wm-rate" ${q.items ? 'style="display:none"' : ''}>${RATINGS.slice(0, 3).map(([k, l]) => `<button class="chip ${e.r === k ? 'on' : ''}" data-act="rate" data-c="${q.code}" data-v="${k}">${l}</button>`).join('')}</div>
     ${q.items ? '' : PMC.wmEffort(q, e, fin)}
     ${nx ? `<div class="wm-next"><span class="eyebrow" style="margin:0">Next</span><span>${esc(nx.name)} · ${esc(nx.rx)}</span></div>` : '<div class="wm-next"><span>Last exercise: then the cool-down in the list.</span></div>'}

@@ -68,10 +68,12 @@ R("V.confirmReset = false; render(); toast('Logs erased');","PMC.onReset(); save
 R("  S.profile = Object.assign({ startDate: S.profile.startDate, bw: 90 }, o.profile);","  const prevP = S.profile; S.profile = Object.assign({ startDate: S.profile.startDate, bw: 90 }, o.profile); PMC.keepRestrictions(prevP);")
 # calves
 R("  if (isPct || (elKey && EL[elKey].type === 'accum')) st.L = 0;","  if (isPct || (elKey && EL[elKey].type === 'accum')) st.L = 0;\n    if (PMC.calf.own(name) && /–/.test(planned || '')) { st.L = 0; st.why = []; }")
-R("'FL','BT','KU','MC'].includes(code) ||","'FL','BT','KU','MC','CF1','CF2'].includes(code) ||")
+R("'FL','BT','KU','MC'].includes(code) ||","'FL','BT','KU','MC','CF1','CF2','HL'].includes(code) ||")
 R(" {k:'bw',n:'Bodyweight',u:'kg',start:90,target:90,flat:true},\n];"," {k:'bw',n:'Bodyweight',u:'kg',start:90,target:90,flat:true},\n].concat(PMC.calf.METRICS);")
 R("painApply(week, dayKey, fitPlan(week, dayKey, lg, z))","painApply(week, dayKey, PMC.calf.fit(fitPlan, week, dayKey, lg, z))")
 R("const z0 = shortPlanRaw(week, dayKey, lg, z);","const z0 = PMC.calf.fit(shortPlanRaw, week, dayKey, lg, z);")
+R("noRest(note) : note; if (tm) h +=","noRest(note) : note, cfT = PMC.calf.timers(name, rx); if (cfT) h += cfT; else if (tm) h +=")
+R("    ${q.items ? '' : wmRestBlock(q, sd, n)}","    ${PMC.calf.wm(q, sd)}${q.items ? '' : wmRestBlock(q, sd, n)}")
 # my workouts
 R(' return a.sort((a,b)=>a.t-b.t)\n}\nconst inDays',' a.push(...PMC.my.rows());return a.sort((a,b)=>a.t-b.t)\n}\nconst inDays')
 R("  if (!TV && V.rest) return restPage();","  if (!TV && V.rest) return restPage() + PMC.my.section('day');")
