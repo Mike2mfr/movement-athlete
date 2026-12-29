@@ -48,7 +48,7 @@ with sync_playwright() as p:
   T('replacement offered, keeps the set count',a.ev("()=>{const n=PMC.candidates(11,'D2','CF1','Standing calf raise (straight knee)').map(x=>x.name);return n.includes('Single-leg standing calf raise on a step')}"))
   q=a.ev("()=>{const lg=getLog(11,'D6')||null;const c=PMC.cutPlan(11,'D6',lg,45);return [c.om,c.tr]}"); T('45 min budget can cut the stretch and halve raises',('CFS' in q[0] or a.ev("()=>shortPlan(11,'D6',getLog(11,'D6')).skip.has('CFS')")) and 'CF2' in q[1],q)
   T('no-gym version uses one leg on a step',a.ev("()=>{const l=ensureLog(11,'D6');const k=ensureLog(12,'D2');k.bw=true;PMC.tick++;const r=(sessionOf(12,'D2').rows.find(r=>r[0]==='CF1')||[])[1];delete S.logs[logKey(12,'D2')];delete S.logs[logKey(11,'D6')];PMC.tick++;return r}")=='Single-leg standing calf raise on a step')
-  a.ev("()=>{V.tab='progress';V.fold={'pg-bench':true};render()}"); T('Progress card and benchmark history','35.5' in g.locator('#pm-calf').inner_text() and g.locator('#m-k option[value=calfL]').count()==1); g.locator('#pm-calf').screenshot(path=f'cf4-{F}.png')
+  a.ev("()=>{V.tab='progress';V.fold={'pg-bench':true,'pg-g-log':true,'pg-g-body':true};render()}"); T('Progress card and benchmark history','35.5' in g.locator('#pm-calf').inner_text() and g.locator('#m-k option[value=calfL]').count()==1); g.locator('#pm-calf').screenshot(path=f'cf4-{F}.png')
   T('synced like other benchmarks and settings',a.ev("()=>docBody('metrics').entries.some(e=>e.k==='calfL')"))
   T('backup round trip',a.ev("()=>{const s=JSON.parse(JSON.stringify(S));applyImport(s);return S.metrics.entries.some(e=>e.k==='calfL')&&!!getLog(11,'D2').entries.CF1}"))
   # cycle 2

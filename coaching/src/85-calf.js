@@ -93,7 +93,7 @@ function progress() {
   let h = c.off ? '<p class="mut pm-s">The calf exercises are off. Your logs and measurements are kept.</p>' : `<p class="mut pm-s">${today() < c.from ? 'Starts ' + fmD(c.from) + '. ' : ''}Tuesday, Thursday and Saturday. Two light weeks, then the full sets.</p>`;
   if (!c.off) h += '<p class="mut pm-s"><b>Achilles check, the morning after:</b> if it is sore or stiffer than usual, leave out the holds, the deep stretch and the jumps next time. If that lasts more than a few days, use “Protect an area” → Ankles and get it looked at. Pain low on the heel bone: don’t let the heel drop below the step.</p>';
   if (V.pmCalf) h += form();
-  else { h += `<dl class="pm-dl">${M.map(([k, n, u]) => `<dt>${n} (${u})</dt><dd>${change(k)}</dd>`).join('')}</dl><div class="pm-row">${b('cf-new', l ? 'Measure again' : 'Add first measurements', null, 'btn' + (due() ? '' : ' ghost'))}</div><p class="mut pm-s">${l ? 'Next: ' + fmD(PMC.shift(l, 28)) + '. ' : 'Measure once before you start, then every 4 weeks. '}Charts are under Benchmarks.</p>`; }
+  else { h += `<dl class="pm-dl">${M.map(([k, n, u]) => `<dt>${n} (${u})</dt><dd>${change(k)}</dd>`).join('')}</dl><div class="pm-row">${b('cf-new', l ? 'Measure again' : 'Add first measurements', null, 'btn' + (due() ? '' : ' ghost'))}</div><p class="mut pm-s">${l ? 'Next: ' + fmD(PMC.shift(l, 28)) + '. ' : 'Measure once before you start, then every 4 weeks. '}Charts are in Log and history.</p>`; }
   h += `<div class="set-row"><span><b>Calf exercises in my program</b></span><div class="pm-row">${b('cf-on', 'On', { v: 1 }, 'chip ' + (c.off ? '' : 'on'))}${b('cf-on', 'Off', { v: 0 }, 'chip ' + (c.off ? 'on' : ''))}</div></div>`;
   h += `<div class="set-row"><span><b>Hanging ladder on Wednesday</b></span><div class="pm-row">${b('cf-hg', 'On', { v: 1 }, 'chip ' + (c.hangOff ? '' : 'on'))}${b('cf-hg', 'Off', { v: 0 }, 'chip ' + (c.hangOff ? 'on' : ''))}</div></div>`;
   return card('Calves and holds', h, ['KI', 'KA', 'LA', 'TS', 'RA'], 'id="pm-calf"');
@@ -102,7 +102,7 @@ function remind() {
   const c = cfg(); if (V.pmCalf) return card('Calf measurements', form(), null, 'id="pm-calf"');
   if (c.off || today() < c.from || !due() || (c.later && c.later > today())) return '';
   const p = todayPos(); if (p.tv || p.rest || p.week !== V.week || p.dayIdx !== V.dayIdx) return '';
-  return card('Monthly calf check', `<p class="pm-s">Three quick measurements, about 5 minutes. Take the tape measure before you train.</p><div class="pm-row">${b('cf-new', 'Measure now', null, 'btn')}${b('cf-later', 'Remind me in a week', null, 'btn ghost')}</div>`);
+return `<div class="pm-line"><span>Monthly calf check, 5 min, before you train</span>${b('cf-new', 'Measure', null, 'btn')}${b('cf-later', 'Later', null, 'btn ghost')}</div>`;
 }
 const save = f => commit(h => { const c = h.S.profile.calf = Object.assign({}, h.S.profile.calf || {}); f(c); }, ['profile']);
 H['cf-new'] = () => { V.pmCalf = true; PMC.backGuard(); redraw(); const e = document.getElementById('pm-calf'); if (e) e.scrollIntoView({ block: 'start' }); };

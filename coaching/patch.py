@@ -42,7 +42,7 @@ R("    if (SP.skip.has(code) && !opt) {","    if (SP.hard.has(code)) { if (opt) 
 R("prep = prep0.filter(p => !covered(p[1], DUPK));","prep = prep0.filter(p => !covered(p[1], DUPK) && !PMC.blockInfo(p[1]));")
 R("    const changed = rx !== planned && elKey !== 'hold_ladder';","    rx = PMC.rowRx({ w, dk, code, name, st, lg, e: lg?.entries?.[code], rx, base: (planned && !/^(TEST|—|light)$/.test(planned)) ? adjustRx(planned, st.L, false) : planned });\n    const changed = rx !== planned && elKey !== 'hold_ladder';")
 R("SP.focusT && SP.focusT.has(code) && !SP.on ? 'Half sets: focus block'","SP.time.has(code) ? 'Half sets: time budget' : SP.focusT && SP.focusT.has(code) && !SP.on ? 'Half sets: focus block'")
-R("    if (open) {\n      h += `<div class=\"ex-body\">${noteV","    if (!off && !opt) h += PMC.also(name) + PMC.calf.tip(code, name, w, dk);\n    if (open) {\n      h += `<div class=\"ex-body\">${row.pmOrig ? PMC.swapBox(w, dk, row, e, SP) : ''}${noteV")
+R("    if (open) {\n      h += `<div class=\"ex-body\">${noteV","    if (!off && !opt) h += (open ? PMC.also(name) + PMC.calf.tip(code, name, w, dk) : '');\n    if (!open) h = shut;\n    if (open) {\n      h += `<div class=\"ex-body\">${row.pmOrig ? PMC.swapBox(w, dk, row, e, SP) : ''}${noteV")
 R("> Pain or joint discomfort</label>`;","> Pain or joint discomfort</label>`;\n      { const rs = [low && !isDeload(w) ? 'low readiness' : '', st.pain && !isDeload(w) ? 'pain last time' : '', SP.trim.has(code) ? 'shorter or adapted plan' : '', otHit ? 'other training' : ''].filter(Boolean); if (halve && rs.length > 1) h += `<p class=\"mut pm-s\">Volume reduced once · ${esc(rs.join(', '))}.</p>`; }\n      if (!off) h += PMC.setBox(code, name, String(rx), e) + PMC.todayBox(code, name) + (row.pmOrig ? '' : PMC.swapBox(w, dk, row, e, SP));")
 R("((dk === 'D4' || dk === 'D6') ? comboCard() : '') + (TV ? '' : questCard(w));","((dk === 'D4' || dk === 'D6') ? PMC.passes(comboCard()) : '') + (TV ? '' : PMC.passes(questCard(w)));")
 R("  return h;\n}\n\n/* ---------- PROGRESS","  return h.replace('<!--pmc-top-->', () => PMC.planCard());\n}\n\n/* ---------- PROGRESS")
@@ -74,6 +74,13 @@ R("painApply(week, dayKey, fitPlan(week, dayKey, lg, z))","painApply(week, dayKe
 R("const z0 = shortPlanRaw(week, dayKey, lg, z);","const z0 = PMC.calf.fit(shortPlanRaw, week, dayKey, lg, z);")
 R("noRest(note) : note; if (tm) h +=","noRest(note) : note, cfT = PMC.calf.timers(name, rx); if (cfT) h += cfT; else if (tm) h +=")
 R("    ${q.items ? '' : wmRestBlock(q, sd, n)}","    ${PMC.calf.wm(q, sd)}${q.items ? '' : wmRestBlock(q, sd, n)}")
+# layout
+R("<div class=\"tags\">${tags}</div></span><span class=\"rx\">${esc(rx||'—')}","<div class=\"tags\">${tags}</div>${open || off ? '' : PMC.layout.hint((timerSpec(rx, note) || {}).rest, hsRestOf(row, w, SP), RSM[code])}</span><span class=\"rx\">${esc(rx||'—')}")
+R("    h += altChips(w, dk, code);\n","    const shut = h;\n    h += altChips(w, dk, code);\n")
+R("const k1 = once('hs:' + hsR);","const k1 = true;")
+R("Log benchmarks further down this page.","Log them in Log and history below.")
+R("<span>${l}</span></button>`).join('');\n  if (focusId)","<span>${l}</span></button>`).join('');\n  if (!DESKTOP) PMC.layout.tabs();\n  if (focusId)")
+R("    else if (a === 'pain') { const el","    else if (a === 'pain') { (V.fold = V.fold || {})['tc-adjust'] = true; render(); const el")
 # my workouts
 R(' return a.sort((a,b)=>a.t-b.t)\n}\nconst inDays',' a.push(...PMC.my.rows());return a.sort((a,b)=>a.t-b.t)\n}\nconst inDays')
 R("  if (!TV && V.rest) return restPage();","  if (!TV && V.rest) return restPage() + PMC.my.section('day');")
@@ -90,7 +97,7 @@ R("n ? '<em class=\"dot\"></em>' : ''","n || PMC.my.on(s).length ? '<em class=\"
 R("R.xtr ? R.xtr + ' extra practice day'","R.own ? R.own + (R.own > 1 ? ' workouts of your own' : ' workout of your own') : '', R.xtr ? R.xtr + ' extra practice day'")
 # render hooks, widget
 R("  cycTargets();\n  if (WIDGET)","  PMC.tick++; cycTargets();\n  if (WIDGET)")
-R("  try { wmRender(); } catch (e) {}\n","  try { wmRender(); } catch (e) {}\n  PMC.guard(main); PMC.filmMount();\n")
+R("  try { wmRender(); } catch (e) {}\n","  try { PMC.layout.page(main); } catch (e) { console.warn(e); }\n  try { wmRender(); } catch (e) {}\n  PMC.guard(main); PMC.filmMount();\n")
 R("&& !/\\(optional\\)|· optional/i.test(r[1] + ' ' + r[2][wi]));","&& !/\\(optional\\)|· optional/i.test(r[1] + ' ' + r[2][wi]) && !PMC.blockInfo(clean(r[1])));")
 def patch(s):
     if 'id="pmc-js"' in s: raise SystemExit('already patched')

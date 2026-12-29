@@ -595,7 +595,7 @@ function profile(){
  const pt=(i,r)=>[160+Math.sin(i*Math.PI/3)*r,138-Math.cos(i*Math.PI/3)*r],shape=r=>axes.map(x=>pt(x.i,r).join(',')).join(' ');
  const radar=`<svg viewBox="0 0 320 278" role="img" aria-label="Latest results as a fraction of six benchmark targets">${[25,50,75,100].map(r=>`<polygon points="${shape(r)}" style="fill:none;stroke:var(--line)"/>`).join('')}${axes.map(x=>{const [a,b]=pt(x.i,128);return `<line x1="160" y1="138" x2="${pt(x.i,100)[0]}" y2="${pt(x.i,100)[1]}" style="stroke:var(--line)"/><text x="${a}" y="${b+4}" text-anchor="middle" style="fill:var(--mut)" font-size="12">${names[x.i]}</text>`}).join('')}${axes.every(x=>x.q!==null)?'<polygon style="fill:var(--accentSoft);fill-opacity:.8;stroke:var(--accent);stroke-width:2" points="'+axes.map(x=>pt(x.i,x.q*100).join(',')).join(' ')+'"/>':''}${axes.filter(x=>x.q!==null).map(x=>`<circle cx="${pt(x.i,x.q*100)[0]}" cy="${pt(x.i,x.q*100)[1]}" r="5" style="fill:var(--accent)"/>`).join('')}</svg>`;
  const wpu=axes[4],bw=+S.profile.bw||90,weight=state().weights||[];
- return section('Athlete profile','Benchmark targets',radar+'<small>Gold markers show the latest recorded result, capped at the program target. Missing measures stay blank.</small>'+axes.map(({m,v,q})=>`<p>${esc(m.n)} · ${esc(v??'—')} / ${m.target} ${m.u}</p>${bar(q*100)}`).join('')+'<small>Log benchmarks further down this page.</small>'+
+ return section('Athlete profile','Benchmark targets',radar+'<small>Gold markers show the latest recorded result, capped at the program target. Missing measures stay blank.</small>'+axes.map(({m,v,q})=>`<p>${esc(m.n)} · ${esc(v??'—')} / ${m.target} ${m.u}</p>${bar(q*100)}`).join('')+'<small>Log them in Log and history below.</small>'+
  (wpu.v!=null?grid(stat('+'+oneRM().v+' kg','Pull-up 1RM · '+esc(oneRM().src))+stat(((bw+Number(wpu.v))/bw).toFixed(2)+'×','3-rep total load / body weight')):'')+
  fold('Body weight · '+bw+' kg',field('weight','Weight in kg',bw)+btn('weight','Save weight')+weight.slice(-20).reverse().map(x=>'<p>'+esc(x.d)+' · '+Number(x.v)+' kg</p>').join('')))
 }
@@ -689,6 +689,17 @@ return {page,lab,stamp,discard,snapshot,snapPanel,skills};
 .anat .pm-src{color:var(--accent);text-decoration:underline;padding:6px 2px}
 .os .big2.pm-mid{font-family:var(--f-body);font-size:15px}
 .pm-coach textarea{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--fg);font:inherit;font-size:15px;line-height:1.5;resize:vertical}
+details.pm-g>summary{display:grid;grid-template-columns:1fr auto;gap:2px 10px}details.pm-g>summary h3,details.pm-g>summary .pm-gs{grid-column:1}details.pm-g>summary .pm-gs{font-size:12.5px;font-weight:400}details.pm-g>summary::after{grid-column:2;grid-row:1/3}
+.pm-g[data-fk="tc-adjust"]>.gd-b{display:flex;flex-direction:column;gap:12px}.pm-g[data-fk="tc-adjust"]>.gd-b>*{margin:0!important}
+.pm-g:not([data-fk="tc-adjust"])>.gd-b>*+*{margin-top:12px}
+.sess-head+.wm-start{min-height:56px;font-size:17px}
+.pm-line{display:flex;align-items:center;gap:8px;margin:0 0 12px}.pm-line span{flex:1;font-size:14px}
+.pm-hint{display:block;font-size:12.5px;font-weight:400;color:var(--mut);margin-top:5px}
+.pm-merge{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+#pm-tabs{display:none;position:fixed;left:10px;right:10px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:7;max-width:620px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:0 10px 40px rgba(0,0,0,.45)}#pm-tabs.show{display:block}
+#pm-tabs .tab{flex-direction:row;gap:14px;width:100%;min-height:50px;padding:6px 14px;font-size:15px;letter-spacing:0;color:var(--fg)}#pm-tabs .tab.on{background:var(--surface2)}
+html:not(.desk) .tabbar .tab{font-size:11.5px;min-height:48px}
+#main details.pm-g[data-fk="tc-adjust"]{margin:0 0 14px}
 </style>
 <script id="pmc-js">
 /* Project Mastery coaching layer · exercise map (reviewed by exact exercise name, never matched by text for counts)
@@ -2029,7 +2040,7 @@ function progress() {
   let h = c.off ? '<p class="mut pm-s">The calf exercises are off. Your logs and measurements are kept.</p>' : `<p class="mut pm-s">${today() < c.from ? 'Starts ' + fmD(c.from) + '. ' : ''}Tuesday, Thursday and Saturday. Two light weeks, then the full sets.</p>`;
   if (!c.off) h += '<p class="mut pm-s"><b>Achilles check, the morning after:</b> if it is sore or stiffer than usual, leave out the holds, the deep stretch and the jumps next time. If that lasts more than a few days, use “Protect an area” → Ankles and get it looked at. Pain low on the heel bone: don’t let the heel drop below the step.</p>';
   if (V.pmCalf) h += form();
-  else { h += `<dl class="pm-dl">${M.map(([k, n, u]) => `<dt>${n} (${u})</dt><dd>${change(k)}</dd>`).join('')}</dl><div class="pm-row">${b('cf-new', l ? 'Measure again' : 'Add first measurements', null, 'btn' + (due() ? '' : ' ghost'))}</div><p class="mut pm-s">${l ? 'Next: ' + fmD(PMC.shift(l, 28)) + '. ' : 'Measure once before you start, then every 4 weeks. '}Charts are under Benchmarks.</p>`; }
+  else { h += `<dl class="pm-dl">${M.map(([k, n, u]) => `<dt>${n} (${u})</dt><dd>${change(k)}</dd>`).join('')}</dl><div class="pm-row">${b('cf-new', l ? 'Measure again' : 'Add first measurements', null, 'btn' + (due() ? '' : ' ghost'))}</div><p class="mut pm-s">${l ? 'Next: ' + fmD(PMC.shift(l, 28)) + '. ' : 'Measure once before you start, then every 4 weeks. '}Charts are in Log and history.</p>`; }
   h += `<div class="set-row"><span><b>Calf exercises in my program</b></span><div class="pm-row">${b('cf-on', 'On', { v: 1 }, 'chip ' + (c.off ? '' : 'on'))}${b('cf-on', 'Off', { v: 0 }, 'chip ' + (c.off ? 'on' : ''))}</div></div>`;
   h += `<div class="set-row"><span><b>Hanging ladder on Wednesday</b></span><div class="pm-row">${b('cf-hg', 'On', { v: 1 }, 'chip ' + (c.hangOff ? '' : 'on'))}${b('cf-hg', 'Off', { v: 0 }, 'chip ' + (c.hangOff ? 'on' : ''))}</div></div>`;
   return card('Calves and holds', h, ['KI', 'KA', 'LA', 'TS', 'RA'], 'id="pm-calf"');
@@ -2038,7 +2049,7 @@ function remind() {
   const c = cfg(); if (V.pmCalf) return card('Calf measurements', form(), null, 'id="pm-calf"');
   if (c.off || today() < c.from || !due() || (c.later && c.later > today())) return '';
   const p = todayPos(); if (p.tv || p.rest || p.week !== V.week || p.dayIdx !== V.dayIdx) return '';
-  return card('Monthly calf check', `<p class="pm-s">Three quick measurements, about 5 minutes. Take the tape measure before you train.</p><div class="pm-row">${b('cf-new', 'Measure now', null, 'btn')}${b('cf-later', 'Remind me in a week', null, 'btn ghost')}</div>`);
+return `<div class="pm-line"><span>Monthly calf check, 5 min, before you train</span>${b('cf-new', 'Measure', null, 'btn')}${b('cf-later', 'Later', null, 'btn ghost')}</div>`;
 }
 const save = f => commit(h => { const c = h.S.profile.calf = Object.assign({}, h.S.profile.calf || {}); f(c); }, ['profile']);
 H['cf-new'] = () => { V.pmCalf = true; PMC.backGuard(); redraw(); const e = document.getElementById('pm-calf'); if (e) e.scrollIntoView({ block: 'start' }); };
@@ -2055,6 +2066,64 @@ H['cf-save'] = () => {
 const close = () => { if (V.pmCalf) { V.pmCalf = false; redraw(); } };
 window.addEventListener('popstate', close); document.addEventListener('keydown', ev => { if (ev.key === 'Escape') close(); });
 Object.assign(PMC, { calf: { apply, fit, tip, timers, wm, progress, remind, isRow, cfg, phase, due, own: n => !cfg().off && isRow(n), METRICS: M.map(([k, n, u]) => ({ k, n, u })) } });
+})();
+
+/* Simpler layout: start button first, one "Adjust today" fold, grouped Progress page, five tabs on the phone.
+   It only regroups what the page has just drawn, so every button keeps its own handler. */
+(() => {
+const { H, b } = PMC, F = () => V.fold || (V.fold = {});
+const kids = (m, s) => [...m.querySelectorAll(':scope > ' + s)], low = e => e ? e.textContent.replace(/\s+/g, ' ').trim().toLowerCase() : '';
+function group(key, title, sub, nodes, force) {
+  const t = document.createElement('template'); t.innerHTML = `<details class="card gd fold pm-g" data-fk="${key}" ${force || F()[key] ? 'open' : ''}><summary><h3>${esc(title)}</h3><span class="mut pm-gs">${esc(sub)}</span></summary><div class="gd-b"></div></details>`;
+  const d = t.content.firstChild; d.lastChild.append(...nodes); return d;
+}
+const picked = row => row ? [...row.querySelectorAll('.chip.on')].map(x => x.textContent.trim()) : [];
+function today(m) {
+  const head = kids(m, '.sess-head')[0], list = kids(m, '.list')[0], wm = kids(m, '.wm-start')[0]; if (!head || !list || !wm) return;
+  const mid = []; for (let n = head.nextElementSibling; n && n !== list; n = n.nextElementSibling) mid.push(n);
+  const from = mid.findIndex(n => n.classList.contains('ready')), name = n => low(n.querySelector('.lbl')), rows = mid.filter(n => n.classList.contains('ready')), row = s => rows.find(n => name(n).startsWith(s));
+  // settings go in the fold; warnings, open forms and active restrictions stay in sight
+  const set = mid.filter((n, i) => i >= from && from >= 0 && (n.classList.contains('ready') || n.classList.contains('pm-det') || (n.classList.contains('mut') && !n.querySelector('button'))));
+  const time = rows.find(n => /^time/.test(name(n))), feel = row('how do you feel'), more = set.find(n => n.classList.contains('pm-det'));
+  if (time && feel) { set.splice(set.indexOf(time), 1); set.splice(set.indexOf(feel) + 1, 0, time); }
+  if (more) { set.splice(set.indexOf(more), 1); set.push(more); }
+  const pain = picked(row('any pain')), bad = picked(row('how bad'))[0], yes = (s, t) => picked(row(s))[0] === 'Yes' ? t : '';
+  const sum = [picked(row('equipment'))[0], picked(time)[0], yes('hotel gym', 'hotel gym'), yes('flight day', 'flight day'), picked(row('session length'))[0] === 'Short' ? 'short session' : '', picked(feel)[0] ? 'feeling ' + picked(feel)[0].toLowerCase() : '', row('any pain') ? pain.length ? 'pain: ' + pain.join(', ').toLowerCase() + (bad ? ' (' + bad.toLowerCase() + ')' : '') : 'no pain' : ''].filter(Boolean).join(' · ');
+  head.after(wm); let last = wm;
+  if (set.length) { last = group('tc-adjust', 'Adjust today', sum, set); wm.after(last); }
+  const calf = kids(m, '.pm-line')[0]; if (calf) last.after(calf);
+  const add = kids(m, '.pm-row').find(r => r.querySelector('[data-pmc="my-new"]') && r.children.length === 1), end = kids(m, '.complete')[0] || list;
+  end.after(...[add, ...['tc-why', 'sw'].map(k => kids(m, `[data-fk="${k}"]`)[0])].filter(Boolean));
+}
+// Progress: what each part is called in the page, and the group it belongs to
+const id = e => e.dataset.fk || e.id || low(e.querySelector('.tag2')) || low(e.querySelector('h3')) || low(e);
+const GROUPS = [
+  ['pg-g-log', 'Log and history', 'Benchmarks, records, sessions', ['pg-bench', 'pg-rec', 'pg-adh', 'pg-recap', 'pm-my', 'my workouts', 'pg-xtr', 'pg-breath', 'pg-mind', 'recovery history'], () => V.pmMy],
+  ['pg-g-body', 'Body', 'Training map, muscles, calves', ['movement exposure', 'pm-calf'], () => V.pmCalf],
+  ['pg-g-skill', 'Skills', 'Skill tree, ladder, badges', ['pg-tree', 'skill ladder', 'pg-lv-balance', 'pg-lv-movement', 'pg-lv-specialist', 'pg-lv-elements', 'pg-badges', 'pg-miles']],
+  ['pg-g-plan', 'Plan', 'Next cycle, goal, year', ['pm-cyc', 'next cycle', 'pg-goal', '52-week planner'], () => V.pmCyc]];
+function progress(m) {
+  const all = [...m.children], by = {}; all.forEach(e => { const k = id(e); (by[k] || (by[k] = [])).push(e); if (k === 'skill ladder' && e.nextElementSibling && e.nextElementSibling.matches('p')) by[k].push(e.nextElementSibling); });
+  const join = (a, c) => { if (!a || !c) return; const d = document.createElement('div'); d.className = 'pm-merge'; d.append(...c.childNodes); a.append(d); c.remove(); };
+  join((by['performance lab'] || [])[0], (by.insights || [])[0]); join((by['movement exposure'] || [])[0], (by['regions and muscles'] || [])[0]);
+  (by.benchmarks || []).forEach(e => e.remove());
+  m.append(...GROUPS.map(([key, title, sub, L, force]) => { const n = L.flatMap(k => by[k] || []); return n.length ? group(key, title, sub, n, force && force()) : ''; }).filter(Boolean));
+}
+const EXTRA = ['breath', 'mind', 'supps', 'guide', 'settings'];
+function tabs() {
+  const nav = document.getElementById('tabs'), out = [...nav.children].filter(t => EXTRA.includes(t.dataset.v)); let s = document.getElementById('pm-tabs');
+  if (!s) { s = document.createElement('div'); s.id = 'pm-tabs'; document.body.append(s); }
+  s.replaceChildren(...out); s.classList.toggle('show', !!V.pmMore);
+  nav.insertAdjacentHTML('beforeend', `<button class="tab ${V.pmMore || EXTRA.includes(V.tab) ? 'on' : ''}" data-pmc="more" aria-expanded="${!!V.pmMore}" aria-controls="pm-tabs"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg><span>More</span></button>`);
+  nav.style.gridTemplateColumns = `repeat(${nav.children.length},1fr)`;
+}
+const more = on => { V.pmMore = on; const s = document.getElementById('pm-tabs'), t = document.querySelector('[data-pmc="more"]'); if (s) s.classList.toggle('show', on); if (t) { t.setAttribute('aria-expanded', on); t.classList.toggle('on', on || EXTRA.includes(V.tab)); } };
+H.more = () => { if (!V.pmMore) PMC.backGuard(); more(!V.pmMore); };
+document.addEventListener('click', e => { if (V.pmMore && !e.target.closest('[data-pmc="more"]')) more(false); }, true);
+window.addEventListener('popstate', () => V.pmMore && more(false)); document.addEventListener('keydown', e => { if (e.key === 'Escape' && V.pmMore) more(false); });
+// rest time and what goes in it, on a closed exercise card
+const hint = (rest, hs, st) => { const w = [hs && 'handstand', st && 'stretch'].filter(Boolean).join(' + '); return rest || w ? `<span class="pm-hint">${rest ? 'Rest ' + fmtT(rest) + (w ? ', with ' + w : '') : 'With ' + w}</span>` : ''; };
+PMC.layout = { hint, tabs, page: m => { if (V.tab === 'today') today(m); else if (V.tab === 'progress') progress(m); } };
 })();
 
 /* glue: names shared with the existing Skill Studio, reset and import rules */
@@ -3772,8 +3841,9 @@ function renderToday(){
     if (ezOn) tags = `<span class="src c-MOB">Easier option</span>` + tags;
     const off = !planned || planned === '—';
     if (off) tags = `<span class="offtag">${isDeload(w) ? 'Rest this deload week' : 'Not this week'}</span>` + tags;
-    h += `<div class="ex ${off ? 'off' : ''} ${e && (e.r || e.res || (e.dr || []).length) ? 'logged' : ''}"><button class="ex-row${code in LBL && !LBL[code] ? ' nolbl' : ''}" data-act="open" data-c="${code}" aria-expanded="${open}">${code in LBL && !LBL[code] ? '' : `<span class="code">${esc(code in LBL ? LBL[code] : code)}</span>`}<span class="ex-name">${esc(ezOn ? (ezGeneric(ezv[0]) ? name : ezv[0]) : name)}${ezOn ? `<span class="mut" style="display:block;font-size:12px;font-weight:500">${ezGeneric(ezv[0]) ? 'Easier: ' + esc(ezv[0].toLowerCase()) : 'instead of: ' + esc(name)}</span>` : ''}<div class="tags">${tags}</div></span><span class="rx">${esc(rx||'—')}${changed?`<span class="was">${esc(planned)}</span>`:''}</span></button>`;
+    h += `<div class="ex ${off ? 'off' : ''} ${e && (e.r || e.res || (e.dr || []).length) ? 'logged' : ''}"><button class="ex-row${code in LBL && !LBL[code] ? ' nolbl' : ''}" data-act="open" data-c="${code}" aria-expanded="${open}">${code in LBL && !LBL[code] ? '' : `<span class="code">${esc(code in LBL ? LBL[code] : code)}</span>`}<span class="ex-name">${esc(ezOn ? (ezGeneric(ezv[0]) ? name : ezv[0]) : name)}${ezOn ? `<span class="mut" style="display:block;font-size:12px;font-weight:500">${ezGeneric(ezv[0]) ? 'Easier: ' + esc(ezv[0].toLowerCase()) : 'instead of: ' + esc(name)}</span>` : ''}<div class="tags">${tags}</div>${open || off ? '' : PMC.layout.hint((timerSpec(rx, note) || {}).rest, hsRestOf(row, w, SP), RSM[code])}</span><span class="rx">${esc(rx||'—')}${changed?`<span class="was">${esc(planned)}</span>`:''}</span></button>`;
     if (!off && !opt && planned && !/^(TEST)$/.test(planned) && !/\(optional\)|· optional/i.test(nameRaw + ' ' + planned)) WMQ.push({ code, name, rx: String(rx), note: relbl(isPct ? withKg(note) : note), lbl: code in LBL ? LBL[code] : code, tags: badges(src), hs: hsRestOf(row, w, SP), st: RSM[code] ? RSM[code][0] + ' · ' + RSM[code][1] : '', cue: (cueOf(row) || {}).t || '', dl: dlSets(code, w, wmSets(rx), row[1]), sh: w >= rotFrom() ? shSets(row, w, wmSets(rx)) : null });
+    const shut = h;
     h += altChips(w, dk, code);
     h += skChips(w, dk, code);
     if (dk === 'D4') h += pstChips(row);
@@ -3781,9 +3851,10 @@ function renderToday(){
     h += cueLine(row) + dlBox(code, w, rx, row[1]) + shBox(row, w, rx);
     const tm = timerSpec(rx, note), noteV = tm && tm.rest ? noRest(note) : note, cfT = PMC.calf.timers(name, rx); if (cfT) h += cfT; else if (tm) h += `<div class="tm-row">${tm.work ? `<button class="chip tm" data-act="timer" data-s="${tm.work}" data-l="${esc(name)}" data-k="work">⏱ ${fmtT(tm.work)}${tm.side ? ' / side' : ''}</button>` : ''}${tm.rest ? `<button class="chip tm rest" data-act="timer" data-s="${tm.rest}" data-l="${esc(name)}" data-k="rest">Rest ${fmtT(tm.rest)}</button>` : ''}</div>`;
     const hsR = off ? '' : hsRestOf(row, w, SP);
-    if (hsR) { const k1 = once('hs:' + hsR); h += `<div class="rs-strip hs-strip"><span class="rs-ic" aria-hidden="true">⤒</span><span><b>Handstand in the rest${k1 ? ':' : ''}</b> ${k1 ? esc(hsR) + (RSM[code] ? ', then the stretch' : '') + '. Skip it before your last set if the legs need the full rest.' : 'as above.'}</span></div>`; }
+    if (hsR) { const k1 = true; h += `<div class="rs-strip hs-strip"><span class="rs-ic" aria-hidden="true">⤒</span><span><b>Handstand in the rest${k1 ? ':' : ''}</b> ${k1 ? esc(hsR) + (RSM[code] ? ', then the stretch' : '') + '. Skip it before your last set if the legs need the full rest.' : 'as above.'}</span></div>`; }
     if (RSM[code] && !off) h += `<div class="rs-strip"><span class="rs-ic" aria-hidden="true">↻</span><span><b>Stretch in the rest:</b> ${esc(RSM[code][0])} · ${esc(RSM[code][1])}</span></div>`;
-    if (!off && !opt) h += PMC.also(name) + PMC.calf.tip(code, name, w, dk);
+    if (!off && !opt) h += (open ? PMC.also(name) + PMC.calf.tip(code, name, w, dk) : '');
+    if (!open) h = shut;
     if (open) {
       h += `<div class="ex-body">${row.pmOrig ? PMC.swapBox(w, dk, row, e, SP) : ''}${noteV?`<div class="ex-note">${esc(relbl(isPct ? withKg(noteV) : noteV))}</div>`:''}${DESKTOP ? learnMore(name) : ''}${/^A\d?$/.test(code) ? '' : `<div class="ex-note" style="margin-top:6px;border-left:3px solid #2b7a62;padding-left:8px"><b>${ezOn ? 'Doing the easier option:' : 'Too hard today? Easier option:'}</b> ${esc(ezv[0])}. ${esc(ezv[1])}<div style="margin-top:6px"><button class="chip ${ezOn ? 'on' : ''}" data-act="ez" data-c="${code}">${ezOn ? 'Back to the original' : 'Use the easier option today'}</button></div></div>`}${RSM[code] ? `<div class="ex-note" style="margin-top:6px"><b>During each rest:</b> ${esc(RSM[code][0])} ${esc(RSM[code][1])}. ${esc(RSM[code][2])} Easy, about 60–70% of your range. Stop 20s before the next set.</div>` : ''}`;
       if (isPct) h += `<div class="why">1RM (added weight): ${oneRM().v}kg, ${oneRM().src}.</div>`;
@@ -6953,7 +7024,7 @@ window.pmWidgetAction = a => {
     if (!pos.before && !pos.after && !pos.rest && !pos.tv) { V.week = pos.week; V.dayIdx = pos.dayIdx; }
     V.tab = a === 'progress' ? 'progress' : 'today'; render(); window.scrollTo(0, 0);
     if (a === 'workout') { const b = document.querySelector('[data-act="wm-open"]'); if (b) b.click(); }
-    else if (a === 'pain') { const el = document.querySelector('[data-act="phz"]'); if (el) el.scrollIntoView({ block: 'center' }); }
+    else if (a === 'pain') { (V.fold = V.fold || {})['tc-adjust'] = true; render(); const el = document.querySelector('[data-act="phz"]'); if (el) el.scrollIntoView({ block: 'center' }); }
   } catch (e) {}
 };
 setTimeout(() => { if (wgOn()) { if (wgPull()) render(); wgPush(); } }, 1500);
@@ -6968,12 +7039,14 @@ function render(){
   if (V.tv && !tvDay(V.tv) && !V.tvFree) V.tv = null;
   TV = V.tab === 'today' && V.tv ? tvCtx(V.tv) : null; if (TV) { V.week = TV.w; V.dayIdx = TV.di; }
   PMX.discard();main.innerHTML = V.tab === 'skills' ? PMX.page() : V.tab === 'today' ? renderToday() : V.tab === 'progress' ? PMX.lab()+renderProgress() : V.tab === 'guide' ? renderGuide() : V.tab === 'supps' ? renderFuel() : V.tab === 'care' ? renderCare() : V.tab === 'breath' ? renderBreath() : V.tab === 'mind' ? renderMind() : renderSettings()+(V.tab==='settings'?PMX.snapPanel():'');
+  try { PMC.layout.page(main); } catch (e) { console.warn(e); }
   try { wmRender(); } catch (e) {}
   PMC.guard(main); PMC.filmMount();
   if (hidden(V.tab)) V.tab = 'today';
   const TB = [['today','Today'],['skills','Skills'],['progress','Progress'],['care','Prehab'],['breath','Breath'],['mind','Mind'],['supps','Fuel'],['guide','Guide'],['settings','Settings']].filter(([k]) => !hidden(k));
   $('#tabs').style.gridTemplateColumns = `repeat(${TB.length},1fr)`;
   $('#tabs').innerHTML = TB.map(([k,l]) => `<button class="tab ${V.tab===k?'on':''}" data-act="tab" data-v="${k}" aria-current="${V.tab===k?'page':'false'}">${ICONS[k]||PMX_ICON}<span>${l}</span></button>`).join('');
+  if (!DESKTOP) PMC.layout.tabs();
   if (focusId) { const el = document.getElementById(focusId); if (el && el.tagName === 'INPUT' && el.type === 'text') { el.focus(); const n = el.value.length; try { el.setSelectionRange(selS != null ? Math.min(selS, n) : n, selE != null ? Math.min(selE, n) : n); } catch(e){} } }
 }
 function entry(code){
