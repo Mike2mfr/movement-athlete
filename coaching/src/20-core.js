@@ -172,7 +172,9 @@ const SRC = [
 ['E', 'American Council on Exercise', 'Exercise Library, Seated Row.', 'https://www.acefitness.org/resources/everyone/exercise-library/168/seated-row/'],
 ['KI', 'Momoka Kinoshita and colleagues (2023)', 'Triceps surae muscle hypertrophy is greater after standing versus seated calf-raise training. Why the straight-knee raise was added.', 'https://doi.org/10.3389/fphys.2023.1272106'],
 ['KA', 'Witalo Kassiano and colleagues (2023)', 'Calf training in the stretched part of the movement compared with other ranges. Why the bottom position gets the pause.', 'https://pubmed.ncbi.nlm.nih.gov/37015016/'],
-['LA', 'Stian Larsen and colleagues (2025)', 'Stretched half-reps after failure in calf training. Why the last set ends with half-reps.', 'https://doi.org/10.3389/fpsyg.2025.1494323']];
+['LA', 'Stian Larsen and colleagues (2025)', 'Stretched half-reps after failure in calf training. Why the last set ends with half-reps.', 'https://doi.org/10.3389/fpsyg.2025.1494323'],
+['TS', 'Meng-Shiuan Tsai and colleagues (2024)', 'Achilles tendon adaptation to different high-intensity loading protocols in men. Short, hard 3-second holds, built up from 70% effort.', 'https://doi.org/10.1038/s41598-024-56840-6'],
+['RA', 'Goran Radovanović and colleagues (2022)', 'Evidence-based high-loading tendon exercise for 12 weeks in Achilles tendinopathy. Why the Achilles holds are heavy.', 'https://doi.org/10.1186/s40798-022-00545-5']];
 function sources() {
   const on = new Set(String(V.pmSrc || '').split(',')), o = V.pmSrcOpen; V.pmSrcOpen = false;
   return `<details class="card gd" id="pm-sources" ${o ? 'open' : ''}><summary><h3>Coaching layer: references</h3></summary><div class="gd-b"><p class="mut pm-s">These support general concepts. They do not validate the app’s numerical thresholds, exercise mappings or return decisions, which are Project Mastery rules.</p>${SRC.map(([k, w, t, u]) => `<div class="gl ${on.has(k) ? 'pm-hit' : ''}"><b>${esc(w)}</b>${esc(t)}${u ? `<div class="alt" style="overflow-wrap:anywhere">${esc(u)}</div>` : ''}</div>`).join('')}</div></details>`;

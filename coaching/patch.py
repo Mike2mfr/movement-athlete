@@ -67,8 +67,8 @@ R("e.r = e.r === b.dataset.v ? null : b.dataset.v; e.t = Date.now();","e.r = e.r
 R("V.confirmReset = false; render(); toast('Logs erased');","PMC.onReset(); saveLocal(); V.confirmReset = false; render(); toast('Logs erased');")
 R("  S.profile = Object.assign({ startDate: S.profile.startDate, bw: 90 }, o.profile);","  const prevP = S.profile; S.profile = Object.assign({ startDate: S.profile.startDate, bw: 90 }, o.profile); PMC.keepRestrictions(prevP);")
 # calves
-R("  if (isPct || (elKey && EL[elKey].type === 'accum')) st.L = 0;","  if (isPct || (elKey && EL[elKey].type === 'accum')) st.L = 0;\n    if (PMC.calf.own(name) && /–/.test(planned || '')) { st.L = 0; st.why = []; }")
-R("'FL','BT','KU','MC'].includes(code) ||","'FL','BT','KU','MC','CF1','CF2','HL'].includes(code) ||")
+R("  if (isPct || (elKey && EL[elKey].type === 'accum')) st.L = 0;","  if (isPct || (elKey && EL[elKey].type === 'accum')) st.L = 0;\n    if (PMC.calf.own(name) && /–|holds$/.test(planned || '')) { st.L = 0; st.why = []; }")
+R("'FL','BT','KU','MC'].includes(code) ||","'FL','BT','KU','MC','CF1','CF2','CFA','HL'].includes(code) ||")
 R(" {k:'bw',n:'Bodyweight',u:'kg',start:90,target:90,flat:true},\n];"," {k:'bw',n:'Bodyweight',u:'kg',start:90,target:90,flat:true},\n].concat(PMC.calf.METRICS);")
 R("painApply(week, dayKey, fitPlan(week, dayKey, lg, z))","painApply(week, dayKey, PMC.calf.fit(fitPlan, week, dayKey, lg, z))")
 R("const z0 = shortPlanRaw(week, dayKey, lg, z);","const z0 = PMC.calf.fit(shortPlanRaw, week, dayKey, lg, z);")

@@ -3,10 +3,10 @@
 (() => {
 const { commit, b, card, fmD, today, redraw, H, worked, events, num } = PMC;
 const FROM = '2027-01-04', DAYS = { D2: 'CF1', D4: 'F2', D6: 'CF2' };
-const STAND = 'Standing calf raise (straight knee)', SINGLE = 'Single-leg standing calf raise on a step', STRETCH = 'Calf stretch: heel off a step', HOLD = 'Calf hold at the top: 60-45-30-15 ladder', HANG = 'Two-arm hang: 60-45-30-15 ladder', BENT = /^Single-leg bent-knee calf raise/;
+const STAND = 'Standing calf raise (straight knee)', SINGLE = 'Single-leg standing calf raise on a step', STRETCH = 'Calf stretch: heel off a step', HOLD = 'Calf hold at the top: 60-45-30-15 ladder', ACH = 'Calf and Achilles hold: 3 s on, 3 s off', HANG = 'Two-arm hang: 60-45-30-15 ladder', BENT = /^Single-leg bent-knee calf raise/;
 const cfg = () => Object.assign({ off: false, from: FROM }, S.profile.calf || {});
-const isRow = n => n === STAND || n === SINGLE || BENT.test(n);
-const TOP = { [STAND]: 12, [SINGLE]: 20 };
+const isRow = n => n === STAND || n === SINGLE || n === ACH || BENT.test(n);
+const TOP = { [STAND]: 12, [SINGLE]: 20, [ACH]: 4 };
 // earlier calf weeks: this cycle by date, older cycles by what was logged. Test weeks don't count, so the build-up is two real weeks.
 function weeksBefore(week, from) {
   let n = 0; for (let w = 1; w < week; w++) if (w !== 12 && iso(dateOf(w, 0)) >= from) n++;
@@ -42,6 +42,8 @@ function apply(sess, week, dk) {
   const p0 = Math.floor((week - 1) / 4) * 4 + 1, wk = [0, 1, 2, 3].map(i => phase(p0 + i, c.from)), p = wk[(week - 1) % 4], home = !!sess.bw, rx = wk.map(x => rxOf(code, x));
   const st = ['CFS', STRETCH, wk.map(x => x === 'test' && dk !== 'D6' ? '—' : '2 sets × 60s/side'), 'Let one heel hang below the step. First set with the knee straight, second set with the knee bent. A strong stretch, no pain. No time now? Do it in the evening. Rest 15s', 'MOB', ''];
   const hold = ['CFH', HOLD, wk.map(ladderRx), 'Up on the toes of both feet, heels as high as they go, knees straight, fingertips on a wall. One hold per number. Stop the hold when the heels start to drop. Too easy: hold a dumbbell, or do the 30 s and 15 s holds on one leg at a time. Rest 30s', 'STR', ''];
+  // tendon work: hard, short, slightly stretched. Two light weeks first, and never on two days in a row.
+  const easy = p !== 'full', ach = ['CFA', ACH, wk.map(x => x === 'test' ? '—' : (x === 'full' && dk === 'D2' ? 5 : 3) + ' sets × 4 holds'), `${home ? 'One foot on a step, heavy backpack, one hand on a wall.' : 'Calf machine or Smith bar, toes on a step.'} Knee straight, heels just below the height of your toes. Push hard and hold still for 3 s, relax for 3 s, 4 times. Effort ${easy ? '7' : '9'} out of 10: ${home ? 'use as much load as you can hold still' : 'use a load you can only just hold still, or push against a bar that can’t move'}. Build up over two easier sets first. Stop if the Achilles hurts. Rest 60s`, 'STR', ''];
   const rows = sess.rows.slice(), at = t => rows.findIndex(t);
   if (dk === 'D4') { const i = at(r => r[0] === 'F2' && BENT.test(r[1])); if (i < 0) return sess; rows.splice(i, 1, ['F2', rows[i][1], rx, note('F2', p, home), rows[i][4], rows[i][5]], hold, st); }
   else {
@@ -49,7 +51,7 @@ function apply(sess, week, dk) {
     let i = dk === 'D2' ? at(r => /tibialis/i.test(r[1])) : at(r => r[5] && String(r[5]).startsWith('routine:long')); if (i < 0) i = rows.length;
     // keep paired exercises together: go in front of the whole pair
     const g = (rows[i] || [''])[0].match(/^([A-Z])\d$/); if (g) while (i > 0 && new RegExp('^' + g[1] + '\\d$').test(rows[i - 1][0])) i--;
-    rows.splice(i, 0, row, st);
+    rows.splice(i, 0, ach, row, st);
   }
   return Object.assign({}, sess, { rows });
 }
@@ -58,14 +60,14 @@ function fit(fn, week, dk, lg, z) {
   let r; mute = true; PMC.tick++; try { r = fn(week, dk, lg, z); } finally { mute = false; PMC.tick++; }
   const s = sessionOf(week, dk), back = new Set((lg && lg.shortAdd) || []);
   if (dk === 'D3') { if (r.on && !back.has('HL') && s && s.rows.some(x => x[0] === 'HL')) r.skip.add('HL'); return r; } if (!s || !s.rows.some(x => x[0] === 'CFS')) return r;
-  if (r.on) { ['CFS', 'CFH'].forEach(c => { if (!back.has(c)) r.skip.add(c); }); if (dk !== 'D4') r.trim.add(DAYS[dk]); return r; }
+  if (r.on) { ['CFS', 'CFH', 'CFA'].forEach(c => { if (!back.has(c)) r.skip.add(c); }); if (dk !== 'D4') r.trim.add(DAYS[dk]); return r; }
   if (dk === 'D4') { r.skip.delete('F2'); r.trim.delete('F2'); }
   if (!isDeload(week) && !back.has('CFS') && estSessionMin(week, dk, r) > FIT_MIN) { r.skip.add('CFS'); r.fit = true; }
   return r;
 }
 // what to load today, from the sets logged last time
 function tip(code, name, w, dk) {
-  if (!Object.values(DAYS).includes(code) || !isRow(name) || cfg().off) return '';
+  if (!(code === 'CFA' || Object.values(DAYS).includes(code)) || !isRow(name) || cfg().off) return '';
   const k = logKey(w, dk), d = iso(dateOf(w, DAYKEYS.indexOf(dk))); if (d < cfg().from) return '';
   const x = events().filter(q => q.type === 'exercise' && q.name === name && q.k !== k && q.d && q.d <= d && q.setList.some(s => s.reps != null)).pop(); if (!x) return '';
   const L = x.setList.filter(s => s.reps != null), top = TOP[name] || 15, kg = L.map(s => s.kg).filter(v => v != null), up = L.length >= 2 && L.every(s => s.reps >= top) && !x.pain;
@@ -89,11 +91,12 @@ function change(k) { const L = ents(k); if (!L.length) return '—'; const a = L
 function progress() {
   const c = cfg(), l = lastD();
   let h = c.off ? '<p class="mut pm-s">The calf exercises are off. Your logs and measurements are kept.</p>' : `<p class="mut pm-s">${today() < c.from ? 'Starts ' + fmD(c.from) + '. ' : ''}Tuesday, Thursday and Saturday. Two light weeks, then the full sets.</p>`;
+  if (!c.off) h += '<p class="mut pm-s"><b>Achilles check, the morning after:</b> if it is sore or stiffer than usual, leave out the holds, the deep stretch and the jumps next time. If that lasts more than a few days, use “Protect an area” → Ankles and get it looked at. Pain low on the heel bone: don’t let the heel drop below the step.</p>';
   if (V.pmCalf) h += form();
   else { h += `<dl class="pm-dl">${M.map(([k, n, u]) => `<dt>${n} (${u})</dt><dd>${change(k)}</dd>`).join('')}</dl><div class="pm-row">${b('cf-new', l ? 'Measure again' : 'Add first measurements', null, 'btn' + (due() ? '' : ' ghost'))}</div><p class="mut pm-s">${l ? 'Next: ' + fmD(PMC.shift(l, 28)) + '. ' : 'Measure once before you start, then every 4 weeks. '}Charts are under Benchmarks.</p>`; }
   h += `<div class="set-row"><span><b>Calf exercises in my program</b></span><div class="pm-row">${b('cf-on', 'On', { v: 1 }, 'chip ' + (c.off ? '' : 'on'))}${b('cf-on', 'Off', { v: 0 }, 'chip ' + (c.off ? 'on' : ''))}</div></div>`;
   h += `<div class="set-row"><span><b>Hanging ladder on Wednesday</b></span><div class="pm-row">${b('cf-hg', 'On', { v: 1 }, 'chip ' + (c.hangOff ? '' : 'on'))}${b('cf-hg', 'Off', { v: 0 }, 'chip ' + (c.hangOff ? 'on' : ''))}</div></div>`;
-  return card('Calves and holds', h, ['KI', 'KA', 'LA'], 'id="pm-calf"');
+  return card('Calves and holds', h, ['KI', 'KA', 'LA', 'TS', 'RA'], 'id="pm-calf"');
 }
 function remind() {
   const c = cfg(); if (V.pmCalf) return card('Calf measurements', form(), null, 'id="pm-calf"');

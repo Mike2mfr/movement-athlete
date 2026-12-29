@@ -59,6 +59,7 @@ const M = [
 ['mob','','','','calf,ankle','',['Calf stretch: heel off a step']],
 ['iso','gastroc,soleus','','tibpost','calf,ankle','',['Calf hold at the top: 60-45-30-15 ladder']],
 ['iso','wristflex','handint','lats','shoulder,elbow,wrist','',['Two-arm hang: 60-45-30-15 ladder']],
+['work','','gastroc,soleus','tibpost','calf,ankle','',['Calf and Achilles hold: 3 s on, 3 s off']],
 ];
 const X = {}, sp = s => s ? s.split(',') : [];
 M.forEach(([kind, p, s, t, r, skill, names], gi) => names.forEach(n => X[n] = { id: 'v' + gi + '-' + n.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), name: n, kind, primary: sp(p), secondary: sp(s), stab: sp(t), regions: sp(r), skill, src: ['PM', 'O'] }));

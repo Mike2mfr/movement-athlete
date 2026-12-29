@@ -89,7 +89,7 @@ function cutPlan(w, dk, lg, budget) {
   const row = c => sess.rows.find(r => r[0] === c), prep = r => !r[2].some(Boolean) || /^A\d?$/.test(r[0]) || PREPC.includes(r[0]) || (PMC.vof(clean(r[1])) || {}).kind === 'prep', ok = r => r && !prep(r) && !z.skip.has(r[0]) && !worked(lg && lg.entries[r[0]]);
   const opt = sess.rows.filter(r => (/\(optional\)|optional/i.test(r[1] + ' ' + (r[2][(w - 1) % 4] || ''))) && !z.skip.has(r[0]) && !worked(lg && lg.entries[r[0]])).map(r => r[0]);
   for (const c of opt) { if (est() <= budget) break; om.push(c); z.skip.add(c); }
-  if (e) for (const c of ('CFS,CFH,HL,' + e[0]).split(',')) { if (est() <= budget) break; const r = row(c); if (!ok(r) || isSkillRow(r)) continue; om.push(c); z.skip.add(c); }
+  if (e) for (const c of ('CFS,CFH,HL,CFA,' + e[0]).split(',')) { if (est() <= budget) break; const r = row(c); if (!ok(r) || isSkillRow(r)) continue; om.push(c); z.skip.add(c); }
   if (e) for (const c of (e[1] + ',CF1,CF2').split(',')) { if (est() <= budget) break; const r = row(c); if (!ok(r) || isSkillRow(r) || z.trim.has(c) || isDeload(w)) continue; tr.push(c); z.trim.add(c); }
   return { full, est: est(), om, tr, fits: est() <= budget };
 }
