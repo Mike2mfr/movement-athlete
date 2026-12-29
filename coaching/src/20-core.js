@@ -167,7 +167,10 @@ const SRC = [
 ['L', 'Torbjørn Soligard and colleagues (2016)', 'IOC consensus statement on load in sport and risk of injury, part 1. Context for monitoring multiple forms of load.', 'https://pubmed.ncbi.nlm.nih.gov/27535989/'],
 ['V', 'Moritz Mödinger, Alexander Woll and Ingo Wagner', 'Video-based visual feedback to enhance motor learning in physical education, a systematic review. General use of video feedback.', 'https://doi.org/10.1007/s12662-021-00782-y'],
 ['O', 'J. Gordon Betts and colleagues, OpenStax', 'Anatomy and Physiology 2e, chapter 11, especially §11.5. Anatomical naming and muscle actions.', 'https://openstax.org/books/anatomy-and-physiology-2e/pages/11-5-muscles-of-the-pectoral-girdle-and-upper-limbs'],
-['E', 'American Council on Exercise', 'Exercise Library, Seated Row.', 'https://www.acefitness.org/resources/everyone/exercise-library/168/seated-row/']];
+['E', 'American Council on Exercise', 'Exercise Library, Seated Row.', 'https://www.acefitness.org/resources/everyone/exercise-library/168/seated-row/'],
+['KI', 'Momoka Kinoshita and colleagues (2023)', 'Triceps surae muscle hypertrophy is greater after standing versus seated calf-raise training. Why the straight-knee raise was added.', 'https://doi.org/10.3389/fphys.2023.1272106'],
+['KA', 'Witalo Kassiano and colleagues (2023)', 'Calf training in the stretched part of the movement compared with other ranges. Why the bottom position gets the pause.', 'https://pubmed.ncbi.nlm.nih.gov/37015016/'],
+['LA', 'Stian Larsen and colleagues (2025)', 'Stretched half-reps after failure in calf training. Why the last set ends with half-reps.', 'https://doi.org/10.3389/fpsyg.2025.1494323']];
 function sources() {
   const on = new Set(String(V.pmSrc || '').split(',')), o = V.pmSrcOpen; V.pmSrcOpen = false;
   return `<details class="card gd" id="pm-sources" ${o ? 'open' : ''}><summary><h3>Coaching layer: references</h3></summary><div class="gd-b"><p class="mut pm-s">These support general concepts. They do not validate the app’s numerical thresholds, exercise mappings or return decisions, which are Project Mastery rules.</p>${SRC.map(([k, w, t, u]) => `<div class="gl ${on.has(k) ? 'pm-hit' : ''}"><b>${esc(w)}</b>${esc(t)}${u ? `<div class="alt" style="overflow-wrap:anywhere">${esc(u)}</div>` : ''}</div>`).join('')}</div></details>`;

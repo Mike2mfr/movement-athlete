@@ -55,6 +55,8 @@ const M = [
 ['mob','','','','lowback,ham','',['Jefferson curl','Jefferson curl (backpack, on a step)']],
 ['mob','','','','shoulder','',['Shoulder opener for the tuck','Wall heart-melt pulses (optional)']],
 ['prep','','','','wrist,shoulder','',['Lower prep','Upper prep','Bridge primer','Wrist prep (short)','Shoulder stretches + chest-to-wall straight & tuck','Side-bend warm-up','Press band warm-up: protraction punches + pike compression lifts']],
+['work','gastroc','soleus','tibpost','calf,ankle','',['Standing calf raise (straight knee)','Single-leg standing calf raise on a step']],
+['mob','','','','calf,ankle','',['Calf stretch: heel off a step']],
 ];
 const X = {}, sp = s => s ? s.split(',') : [];
 M.forEach(([kind, p, s, t, r, skill, names], gi) => names.forEach(n => X[n] = { id: 'v' + gi + '-' + n.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), name: n, kind, primary: sp(p), secondary: sp(s), stab: sp(t), regions: sp(r), skill, src: ['PM', 'O'] }));

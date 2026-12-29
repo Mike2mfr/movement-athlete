@@ -234,14 +234,15 @@ const wmEffort = (q, e, fin) => { const v = PMC.vof(q.name); if (!fin || !v || v
 
 /* ===== 09 · substitutions ===== */
 PMC.GEAR = [['bar', 'Pull-up bar'], ['barbell', 'Barbell'], ['bench', 'Bench'], ['dumbbell', 'Dumbbells'], ['cable', 'Cable station'], ['machine', 'Leg machines'], ['home', 'Table, backpack, bottles']];
-const DOSE = { std: ['3 sets × 8', '3 sets × 10', '4 sets × 8', '2 sets × 8'], leg: ['3 sets × 8/leg', '3 sets × 10/leg', '4 sets × 8/leg', '2 sets × 8/leg'] };
+const DOSE = { std: ['3 sets × 8', '3 sets × 10', '4 sets × 8', '2 sets × 8'], leg: ['3 sets × 8/leg', '3 sets × 10/leg', '4 sets × 8/leg', '2 sets × 8/leg'], calf: Array(4).fill('3 sets × 8–12'), calfs: Array(4).fill('3 sets × 12–20/leg') };
 const LIB = [
 ['Flat bench press', 'hpush', ['barbell', 'bench'], 'std', 'Full range, shoulder blades down. Leave 2 clean reps. Rest 2 min'], ['Flat dumbbell press', 'hpush', ['dumbbell', 'bench'], 'std', 'Longer range than a bar, so start lighter. Leave 2 clean reps. Rest 2 min'], ['Push-up', 'hpush', [], 'std', 'Straight body, chest to the floor. Rest 90s'],
 ['Seated cable row', 'hpull', ['cable'], 'std', 'Still torso, pull to the lower ribs. Rest 90s'], ['Chest-supported dumbbell row', 'hpull', ['dumbbell', 'bench'], 'std', 'Chest on an incline bench, no swing. Rest 90s'],
 ['Pull-up (bodyweight)', 'vpull', ['bar'], 'std', 'No added load, dead hang to chin over the bar. Rest 2 min'], ['Lat pulldown (cable)', 'vpull', ['cable'], 'std', 'Full stretch at the top. Rest 90s'],
 ['Goblet squat', 'squat', ['dumbbell'], 'std', 'Heels down, full depth you control. Rest 2 min'], ['Leg press', 'squat', ['machine'], 'std', 'Lower back stays on the pad. Rest 2 min'], ['Dumbbell split squat', 'squat', ['dumbbell'], 'leg', 'Torso tall, controlled knee travel. Rest 90s'],
-['Dumbbell RDL', 'hinge', ['dumbbell'], 'std', 'Flat back, hips back. Rest 2 min'], ['Lying leg curl', 'ham', ['machine'], 'std', '3 s down. Rest 90s']];
-const GOALS = { hpush: /^(Pseudo-planche push-up|Chaturanga|Flat |Push-up$)/, hpull: /(table row|Table row|cable row|dumbbell row)/, vpull: /^(Archer pull-ups|Weighted pull-up|Pull-up \(|Lat pull)/, squat: /^(Back or front squat|Back squat|Bulgarian split squat|Knee-over-toe|Pistol squat|Weighted pistol|Weighted-vest Bulg|Goblet|Leg press|Dumbbell split)/, hinge: /^(Deep-range RDL|Single-leg RDL|Dumbbell RDL)/, ham: /^(Nordic|Lying leg curl)/ };
+['Dumbbell RDL', 'hinge', ['dumbbell'], 'std', 'Flat back, hips back. Rest 2 min'], ['Lying leg curl', 'ham', ['machine'], 'std', '3 s down. Rest 90s'],
+['Standing calf raise (straight knee)', 'calf', ['machine'], 'calf', 'Knees straight. 2–3 s down, 2 s pause at the bottom, rise as high as you can. Rest 90s'], ['Single-leg standing calf raise on a step', 'calf', [], 'calfs', 'Knee straight, one hand on a wall. 2–3 s down, 2 s pause at the bottom, rise as high as you can. Rest 60s']];
+const GOALS = { calf: /^(Standing calf raise|Single-leg standing calf raise)/, hpush: /^(Pseudo-planche push-up|Chaturanga|Flat |Push-up$)/, hpull: /(table row|Table row|cable row|dumbbell row)/, vpull: /^(Archer pull-ups|Weighted pull-up|Pull-up \(|Lat pull)/, squat: /^(Back or front squat|Back squat|Bulgarian split squat|Knee-over-toe|Pistol squat|Weighted pistol|Weighted-vest Bulg|Goblet|Leg press|Dumbbell split)/, hinge: /^(Deep-range RDL|Single-leg RDL|Dumbbell RDL)/, ham: /^(Nordic|Lying leg curl)/ };
 const goalOf = n => { const v = PMC.vof(n); if (!v) return null; const g = Object.keys(GOALS).find(k => GOALS[k].test(n)); return g && v.kind === 'work' ? g : v.kind === 'work' || v.kind === 'iso' ? 'slot:' + n : null; };
 const gear = lg => lg && lg.bw ? new Set(['home']) : new Set(C().gear || PMC.GEAR.map(g => g[0]));
 function candidates(w, dk, code, name) {
@@ -265,7 +266,7 @@ function swapApply(sess, w, dk) {
     if (!to) { const c = CS[swKey(dk, r[0], n)]; if (!c || worked(e) || iso(dateOf(w, DAYKEYS.indexOf(dk))) < c.since) return r; to = c.name; }
     const x = candidates(w, dk, r[0], n).find(q => q.name === to); if (!x) return r;
     if (!(frozen && worked(e)) && !eligible(x, ctxOf(w, lg, n))) return r;
-    const o = [r[0], x.name, r[2].map((d, i) => d && d !== '—' ? x.rx[i] : d), x.note, x.cat, '']; o.pmOrig = { name: n, rx: r[2] }; return o;
+    const o = [r[0], x.name, r[2].map((d, i) => d && d !== '—' ? (x.goal === 'calf' && setN(d) ? withN(x.rx[i], setN(d)) : x.rx[i]) : d), x.note, x.cat, '']; o.pmOrig = { name: n, rx: r[2] }; return o;
   }) });
 }
 function swapBox(w, dk, row, e, SP) {

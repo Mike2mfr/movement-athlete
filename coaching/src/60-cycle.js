@@ -9,7 +9,7 @@ const nextStart = () => { const t = new Date(), m = mondayOf(t); if (iso(m) !== 
 // pure proposal: reads the current state, writes nothing
 function propose(passed, keep, start) {
   const end = levelsBefore(13, 0), carry = Object.assign({}, S.profile.carry || {}), added = {}, items = [];
-  Object.entries(end).forEach(([name, st]) => { const up = Math.max(0, st.L - 1); if (!up) return; const now = carry[name] || 0, blk = !!(PMC.blockInfo(name) || PMC.softBlock(name)), k = !!(keep || {})[name], to = blk || k ? now : Math.min(6, now + up); items.push({ name, now, to, blk, keep: k }); if (to > now || (!blk && !k)) { carry[name] = to; added[name] = up; } });
+  Object.entries(end).forEach(([name, st]) => { if (PMC.calf.own(name)) return; const up = Math.max(0, st.L - 1); if (!up) return; const now = carry[name] || 0, blk = !!(PMC.blockInfo(name) || PMC.softBlock(name)), k = !!(keep || {})[name], to = blk || k ? now : Math.min(6, now + up); items.push({ name, now, to, blk, keep: k }); if (to > now || (!blk && !k)) { carry[name] = to; added[name] = up; } });
   const ps = (passed || []).filter(k => EL[k] && !PMC.blockInfo(EL[k].name));
   return { from: cycN(), start: start || nextStart(), carry, added, items, passed: ps };
 }
@@ -89,8 +89,8 @@ function cutPlan(w, dk, lg, budget) {
   const row = c => sess.rows.find(r => r[0] === c), prep = r => !r[2].some(Boolean) || /^A\d?$/.test(r[0]) || PREPC.includes(r[0]) || (PMC.vof(clean(r[1])) || {}).kind === 'prep', ok = r => r && !prep(r) && !z.skip.has(r[0]) && !worked(lg && lg.entries[r[0]]);
   const opt = sess.rows.filter(r => (/\(optional\)|optional/i.test(r[1] + ' ' + (r[2][(w - 1) % 4] || ''))) && !z.skip.has(r[0]) && !worked(lg && lg.entries[r[0]])).map(r => r[0]);
   for (const c of opt) { if (est() <= budget) break; om.push(c); z.skip.add(c); }
-  if (e) for (const c of e[0].split(',')) { if (est() <= budget) break; const r = row(c); if (!ok(r) || isSkillRow(r)) continue; om.push(c); z.skip.add(c); }
-  if (e) for (const c of e[1].split(',')) { if (est() <= budget) break; const r = row(c); if (!ok(r) || isSkillRow(r) || z.trim.has(c) || isDeload(w)) continue; tr.push(c); z.trim.add(c); }
+  if (e) for (const c of ('CFS,' + e[0]).split(',')) { if (est() <= budget) break; const r = row(c); if (!ok(r) || isSkillRow(r)) continue; om.push(c); z.skip.add(c); }
+  if (e) for (const c of (e[1] + ',CF1,CF2').split(',')) { if (est() <= budget) break; const r = row(c); if (!ok(r) || isSkillRow(r) || z.trim.has(c) || isDeload(w)) continue; tr.push(c); z.trim.add(c); }
   return { full, est: est(), om, tr, fits: est() <= budget };
 }
 const setClock = f => commit(h => { const x = h.D(h.log(V.week, PMC.curDk())); x.clock = Object.assign({ budgetMin: C().defaultMinutes || 120, startAt: null, deadlineAt: null, pausedMs: 0, restEvents: [], omitted: [], trim: [], estimateVersion: 1 }, x.clock || {}); f(x.clock, h); });
